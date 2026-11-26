@@ -8,6 +8,15 @@
 
 **Input**: User description: "person-name-rules: see docs/handoff-042-person-names.md"
 
+## Clarifications
+
+### Session 2026-11-26
+
+- Q: How are the existing junk persons removed, given that unchanged CVs are skipped (spec 021)? → A: Raise `HORIZON_RULE_VERSION` from 7 to 8 (option C); the weekly guard `_reset_if_rule_version_changed` rebuilds the database once from the sources, and the id history marks the junk ids as retired or aliases (11941 to 11924). This follows the precedent: specs 036 (5 to 6) and 041 (6 to 7) both used a version bump and rebuild, not a one-off cleanup step. The skip check (`Document.unchanged`) compares the rule version, so without the bump the rows would stay.
+- Q: Is G4 (swapped title/advisor fields, person 8932) detected? → A: No. It is out of scope and logged as a new TD item in `docs/backlog.md`. Both proposed heuristics can reject real names (a long name with "da"/"de"/"e" connectors; an advisor who is also named in the title), and there is only one known case.
+- Q: Does the "starts with nao" rule apply to the unaccented "Nao"? → A: Accented "Não"/"NÃO" followed by a space always means no advisor. Unaccented "Nao"/"NAO" means no advisor only when the next word starts in lower case or the whole value is in upper case. "Nao" is a real given name (for example Japanese "Nao Tanaka"), so "Nao Nguyen" is kept and "Nao houve necessidade de monografia" (11746) is rejected.
+- Q: How are role labels matched, and which forms are included? → A: Only when the whole value, after the edge characters (spaces, dashes, dots) are stripped and case and accents are ignored, equals a role word: `coordenador`, `coordenadora`, `integrante`, `bolsista`, `estudante`, `colaborador`, `colaboradora`, `pesquisador`, `pesquisadora`. The same check is used for project members and for advisor/co-advisor values. A word inside a longer name is never matched.
+
 ## User Scenarios & Testing *(mandatory)*
 
 ### User Story 1 - Honorific fragments never become part of an advisor name (Priority: P1)
@@ -45,8 +54,8 @@ When the advisor field says there is no advisor, no person is created and the de
 6. **Given** `Título: Não se Aplicou. Orientador: Não se Aplicou.`, **Then** no advisor (10991).
 7. **Given** `Orientador: Não Houve Orientador.`, **Then** no advisor (11744).
 8. **Given** `Orientador: Nao houve necessidade de monografia.`, **Then** no advisor (11746).
-9. **Given** an advisor value that, ignoring case and accents, starts with "nao ", or is `sem orientador`, `nenhum`, `inexistente`, `n/a` or `-`, **Then** no advisor.
-10. **Given** a real advisor such as `Orientador: Naomi Souza` or any surname/first name beginning with letters "Nao" but not the word "Não", **Then** the name is kept.
+9. **Given** an advisor value that starts with "Não " (accented, any case), or starts with unaccented "Nao " followed by a lower-case word or written fully in upper case, or that, ignoring case and accents, is `sem orientador`, `nenhum`, `inexistente`, `n/a` or `-`, **Then** no advisor.
+10. **Given** a real advisor such as `Orientador: Naomi Souza`, `Orientador: Nao Nguyen` (the given name "Nao" followed by a capitalised word), or any name beginning with the letters "Nao" but not the word "Não", **Then** the name is kept.
 
 ---
 
@@ -62,9 +71,9 @@ Lattes project member entries whose name is only a role label (e.g. `- Coordenad
 
 1. **Given** a member `{"nome": "- Integrante", "papel": "Integrante"}`, **Then** it is skipped.
 2. **Given** a member `{"nome": "- Coordenador", "papel": "Integrante"}`, **Then** it is skipped.
-3. **Given** member names consisting only of `coordenador`, `coordenadora`, `integrante`, `bolsista`, `estudante`, `colaborador` or `pesquisador` (with or without a leading dash, any case/accents), **Then** each is skipped.
+3. **Given** member names consisting only of `coordenador`, `coordenadora`, `integrante`, `bolsista`, `estudante`, `colaborador`, `colaboradora`, `pesquisador` or `pesquisadora` (with or without a leading dash, any case/accents), **Then** each is skipped.
 4. **Given** a role label appearing as an advisor value, **Then** it is also treated as no advisor.
-5. **Given** a real member whose name merely contains such a word as a surname or part of a longer name, **Then** the member is kept.
+5. **Given** a real member whose name merely contains such a word as a surname or part of a longer name (e.g. `João Integrante`), **Then** the member is kept; only an exact whole-value match is a role label.
 
 ---
 
@@ -74,13 +83,13 @@ Persons already created from the cases above (and any equivalent ones) are remov
 
 **Why this priority**: Without it the defects stay visible in exports and graphs.
 
-**Independent Test**: After cleanup, none of persons 11941, 8710, 9815, 10613, 11480, 11504, 10991, 11744, 11746, 11529, 11531 (and 8932, see below) remain; links from degrees and teams are removed; real persons (e.g. 11924) are untouched.
+**Independent Test**: After cleanup, none of persons 11941, 8710, 9815, 10613, 11480, 11504, 10991, 11744, 11746, 11529, 11531 remain (8932 is out of scope, see Story 5); links from degrees and teams are removed; real persons (e.g. 11924) are untouched.
 
 **Acceptance Scenarios**:
 
-1. **Given** junk persons referenced as advisor/co-advisor or team member, **When** cleanup runs, **Then** the references are removed and the orphaned persons deleted.
-2. **Given** a duplicate such as 11941, **When** cleanup runs, **Then** [NEEDS CLARIFICATION: cleanup strategy - (A) one-off cleanup step unlinking references and deleting orphans, as in specs 036/041; (B) full rebuild; (C) version bump so skip-check re-ingests affected CVs?] the data ends up clean.
-3. **Given** the cleanup is run twice, **Then** the second run changes nothing.
+1. **Given** a database recorded with rule version 7, **When** the next weekly run starts, **Then** `rule_version_requires_reset` is true and the database is rebuilt once from the sources under version 8; the junk persons are not recreated, and degrees and teams that referenced them have no such advisor or member.
+2. **Given** the duplicate 11941, **When** the rebuild runs, **Then** the co-advisor resolves to 11924 `Andréa Pontes Viana`, and the id history reports the old id as an alias or retired.
+3. **Given** the rebuild has run, **When** the next run starts, **Then** no reset happens again (the recorded version is 8) and a second run changes nothing.
 
 ---
 
@@ -92,8 +101,8 @@ Some CV owners swapped the title and advisor fields (person 8932: `Título: Jos�
 
 **Acceptance Scenarios**:
 
-1. **Given** the text above, **When** extracted, **Then** [NEEDS CLARIFICATION: G4 - out of scope and logged in the backlog, or detect (advisor equals/repeats the Título value, or is long, around 6+ words, with lower-case connectors) and reject?]
-2. **Given** any option chosen, **Then** real names with lower-case connectors (e.g. "Maria da Silva e Souza") are never rejected.
+1. **Given** the text above, **When** extracted, **Then** the result is unchanged by this feature (out of scope). The case is logged in `docs/backlog.md` as a new TD item (swapped title/advisor fields, person 8932, CV `206_José-Claudio-Valbuza_*`), so person 8932 may remain after the rebuild.
+2. **Given** this feature, **Then** real names with lower-case connectors (e.g. "Maria da Silva e Souza") are never rejected.
 
 ### Edge Cases
 
@@ -109,15 +118,15 @@ Some CV owners swapped the title and advisor fields (person 8932: `Título: Jos�
 ### Functional Requirements
 
 - **FR-001**: The system MUST remove honorifics `Dr`, `Dra`, `Drª`, `Dr.ª`, `Dr.a`, `Dr.º`, `Prof`, `Prof.ª`, `Prof.a` (any case, with or without full stop) from advisor and co-advisor text so no ordinal fragment remains.
-- **FR-002**: The system MUST treat an advisor/co-advisor value as "no advisor" when, ignoring case and accents, it starts with the word "nao", or equals `sem orientador`, `nenhum`, `inexistente`, `n/a` or `-` (existing values `nao definido/a`, `nao ha`, `nenhum` stay covered).
+- **FR-002**: The system MUST treat an advisor/co-advisor value as "no advisor" when it starts with the accented word "Não" (any case) followed by a space; or starts with the unaccented word "Nao" followed by a space and then a word that begins in lower case, or the whole value is in upper case; or, ignoring case and accents, equals `sem orientador`, `nenhum`, `inexistente`, `n/a` or `-` (existing values `nao definido/a`, `nao ha`, `nenhum` stay covered).
 - **FR-003**: The system MUST NOT create a person or link for any "no advisor" value; the degree is stored without advisor.
-- **FR-004**: The system MUST skip project team members whose name is only a role label (`coordenador`, `coordenadora`, `integrante`, `bolsista`, `estudante`, `colaborador`, `pesquisador`), with or without leading dash.
-- **FR-005**: The system MUST also reject these role labels as advisor values.
+- **FR-004**: The system MUST skip project team members whose name is only a role label (`coordenador`, `coordenadora`, `integrante`, `bolsista`, `estudante`, `colaborador`, `colaboradora`, `pesquisador`, `pesquisadora`), compared as the whole value after the edge characters (spaces, dashes, dots) are stripped and case and accents are ignored. A role word inside a longer name is never matched.
+- **FR-005**: The system MUST also reject these role labels as advisor/co-advisor values, using the same whole-value check as FR-004.
 - **FR-006**: The system MUST NOT cut or reject real surnames or names; all currently passing name cases remain passing.
-- **FR-007**: The system MUST remove existing junk persons and their references per the cleanup strategy, leaving real persons (e.g. 11924) untouched. [NEEDS CLARIFICATION: see Story 4 cleanup strategy]
-- **FR-008**: The system MUST handle swapped title/advisor fields per the decision on G4. [NEEDS CLARIFICATION: see Story 5]
+- **FR-007**: The system MUST raise `HORIZON_RULE_VERSION` from 7 to 8, with a comment line for branch 042, so that the weekly guard rebuilds a database written under version 7 once. The rebuild removes the existing junk persons and their references and leaves real persons (e.g. 11924) untouched. No separate cleanup step is added.
+- **FR-008**: Swapped title/advisor fields (G4) are out of scope. The case MUST be logged as a new TD item in `docs/backlog.md`, and no rule rejects an advisor because of its length or connectors.
 - **FR-009**: Automated tests MUST cover every raw text in Stories 1-3, including `co=True` for the honorific case and both role fragments.
-- **FR-010**: The cleanup MUST be repeatable without side effects.
+- **FR-010**: The cleanup MUST be repeatable without side effects: after one rebuild under version 8, later runs do not reset again, and a second run produces the same persons.
 
 ### Key Entities
 
@@ -130,7 +139,7 @@ Some CV owners swapped the title and advisor fields (person 8932: `Título: Jos�
 
 ### Measurable Outcomes
 
-- **SC-001**: Zero persons in the next export have a name starting with an ordinal fragment, a "não..." statement, or a bare role label (from 12 known cases to 0).
+- **SC-001**: Zero persons in the next export have a name starting with an ordinal fragment, a "não..." statement, or a bare role label (from the 11 known G1-G3 cases to 0; person 8932, G4, is out of scope).
 - **SC-002**: 100% of the listed raw texts (Stories 1-3) yield the expected outcome in automated checks.
 - **SC-003**: 0 regressions in existing name-rule checks; no real person name is altered or dropped in a before/after comparison of researchers.
 - **SC-004**: The duplicate of Andréa Pontes Viana no longer appears as a separate person.
@@ -138,7 +147,7 @@ Some CV owners swapped the title and advisor fields (person 8932: `Título: Jos�
 ## Assumptions
 
 - Scope is the advisor rule and the project-member filter; student-name rule only changes if it shares the honorific pattern and must not regress.
-- No real person's name starts with the word "Não".
+- No real person's name starts with the accented word "Não". The unaccented "Nao" can be a real given name, so FR-002 limits it (no person in the 2026-11-23 export starts with "Nao" except the junk ones).
 - Data and code state equals commit 2e4d162 (weekly run 2026-11-23).
-- Cleanup follows the precedent of specs 036 and 041 unless clarified otherwise.
+- Cleanup follows the precedent of specs 036 and 041: a rule version bump and one rebuild by the weekly guard (`src/flows/pipelines/weekly_orchestrator.py`).
 - Related: backlog TD-048; specs 036 (R4) and 041 (contracts sections 1-2).
