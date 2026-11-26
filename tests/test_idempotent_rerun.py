@@ -16,7 +16,7 @@ import sys
 import pytest
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-# CVs whose name scriptLattes could not read are left out: they all resolve to
+# CVs whose name could not be read are left out: they all resolve to
 # one "[Nome-nao-identificado]" person and overwrite each other on every run, a
 # known data defect outside this test (see the spec 020 validation report).
 CVS = sorted(

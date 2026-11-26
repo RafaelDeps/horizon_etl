@@ -29,7 +29,8 @@ class LattesProject:
 
 class LattesParser:
     """
-    Parses Lattes JSON structure to extract projects and articles.
+    Parses the Lattes JSON shape (specs/043-lattes-new-portal/contracts/lattes-json.md)
+    to extract projects and articles.
     """
 
     def normalize_title(self, title: Optional[str]) -> str:
@@ -420,7 +421,7 @@ class LattesParser:
     def parse_advisorships(self, data: Dict) -> List[Dict[str, Any]]:
         """
         Parses advisorships from JSON.
-        Supports both direct 'orientacoes' dict (scriptLattes style) and 'dados_complementares' list (generic style).
+        Supports both direct 'orientacoes' dict (Lattes JSON shape, contracts/lattes-json.md) and 'dados_complementares' list (generic style).
         """
         advisorships = []
 

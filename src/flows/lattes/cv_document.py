@@ -8,8 +8,9 @@ from src.core.logic.field_merge import lattes_document_date, lattes_source
 from src.core.logic.horizon_identity import lattes_id_from_cv_path
 from src.core.ports.document_state_store import DocumentFailed
 
-# The name scriptLattes writes when it could not read the CV (TD-022): such a
-# file carries no items, so processing it could only look like a total loss.
+# The name a Lattes JSON carries when the CV could not be read (TD-022; written
+# by the old scriptLattes step, kept as a guard): such a file carries no items,
+# so processing it could only look like a total loss.
 UNIDENTIFIED_NAME = "Nome-nao-identificado"
 
 

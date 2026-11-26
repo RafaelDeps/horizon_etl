@@ -27,7 +27,7 @@ OUT_DIR = BASE / "data" / "exports" / "formandos"
 DEFAULT_OUT = OUT_DIR / "docentes_executivo.html"
 
 # Professores do IFES Campus Serra: nome de exibição -> Lattes ID (16 díg).
-# Match por ID (não por nome) — robusto a CVs com nome não parseado pelo scriptLattes.
+# Match por ID (não por nome) — robusto a CVs cujo nome não foi lido.
 ROSTER_IDS: dict[str, str] = {
     "Adelson Pereira do Nascimento": "1472669413938036",
     "Adilson Ribeiro Prado": "3085491325255749",
@@ -679,9 +679,7 @@ def build(s: dict, generated_at: str, faltam: list) -> str:
   {{KPIS}}{{ORIENT}}{{PROD}}{{PROJ}}{{AREAS}}{{TOP}}{{INOV}}{{CALLOUT}}
   <div class="foot"><span>Gerado em {generated_at} · fonte: currículos Lattes (data/lattes_json)</span>
   <span>{n} docentes{falta_note}</span></div>
-</div></body></html>""".replace(
-            "{CSS}", CSS
-        )
+</div></body></html>""".replace("{CSS}", CSS)
         .replace("{KPIS}", kpis)
         .replace("{ORIENT}", sec_orient)
         .replace("{PROD}", sec_prod)
