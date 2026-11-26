@@ -415,7 +415,9 @@ def _projects(atuacoes: Optional[ET.Element]) -> Dict[str, List[Dict[str, Any]]]
             continue  # "OUTRA": scriptLattes did not export these
         name = _attr(project, "NOME-DO-PROJETO")
         start = _attr(project, "ANO-INICIO")
-        key = _attr(project, "SEQUENCIA-PROJETO") or f"{name}|{start}"
+        # Not SEQUENCIA-PROJETO: the portal reuses one number for different
+        # projects and gives one project several numbers (spec 043 review).
+        key = (" ".join(name.split()).casefold(), start)
         if key in seen:
             continue
         seen.add(key)

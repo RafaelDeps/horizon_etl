@@ -377,3 +377,36 @@ def test_the_advisor_not_applicable_is_rejected_by_the_name_rules(converted):
 def test_a_converted_document_is_plain_json(converted):
     assert json.loads(json.dumps(converted, ensure_ascii=False)) == converted
     assert copy.deepcopy(converted) == converted
+
+
+def test_projects_are_deduplicated_by_name_and_start_year_not_by_sequence():
+    """SEQUENCIA-PROJETO is not unique in a curriculum: the portal reuses a
+    number for different projects and gives one project several numbers.
+    Real data had both (spec 043 review)."""
+    project = (
+        '<PROJETO-DE-PESQUISA SEQUENCIA-PROJETO="{seq}" NATUREZA="{nat}" '
+        'NOME-DO-PROJETO="{name}" ANO-INICIO="{start}" ANO-FIM="2020" '
+        'SITUACAO="CONCLUIDO" DESCRICAO-DO-PROJETO=""/>'
+    )
+    block = (
+        "<ATUACAO-PROFISSIONAL><ATIVIDADES-DE-PARTICIPACAO-EM-PROJETO>"
+        "<PARTICIPACAO-EM-PROJETO>{}</PARTICIPACAO-EM-PROJETO>"
+        "</ATIVIDADES-DE-PARTICIPACAO-EM-PROJETO></ATUACAO-PROFISSIONAL>"
+    )
+    first = project.format(seq="12", nat="PESQUISA", name="Projeto Alfa", start="2016")
+    other_same_seq = project.format(
+        seq="12", nat="EXTENSAO", name="Projeto Beta", start="2017"
+    )
+    alfa_again = project.format(
+        seq="30", nat="PESQUISA", name="Projeto  alfa", start="2016"
+    )
+    bundle = make_bundle()
+    bundle.sections["atuacoes"] = (
+        "<ATUACOES-PROFISSIONAIS>"
+        + block.format(first)
+        + block.format(other_same_seq + alfa_again)
+        + "</ATUACOES-PROFISSIONAIS>"
+    )
+    data = convert_bundle(bundle)
+    assert [p["nome"] for p in data["projetos_pesquisa"]] == ["Projeto Alfa"]
+    assert [p["nome"] for p in data["projetos_extensao"]] == ["Projeto Beta"]

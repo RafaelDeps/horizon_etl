@@ -104,9 +104,12 @@ The advisor value is written verbatim, so the person-name rules
 ### 2.3 `projetos_pesquisa[]`, `projetos_extensao[]`, `projetos_desenvolvimento[]` (section `atuacoes`)
 
 One item per `PROJETO-DE-PESQUISA`, grouped by `NATUREZA`: `PESQUISA`,
-`EXTENSAO`, `DESENVOLVIMENTO`. Other natures (`OUTRA`) are dropped. Duplicates
-across `ATUACAO-PROFISSIONAL` blocks (same `SEQUENCIA-PROJETO`) are written
-once.
+`EXTENSAO`, `DESENVOLVIMENTO`. Other natures (`OUTRA`) are dropped. A project
+listed again, in the same or another `ATUACAO-PROFISSIONAL` block, is written
+once. Two items are the same project when their `NOME-DO-PROJETO` (whitespace
+collapsed, case ignored) and `ANO-INICIO` match. `SEQUENCIA-PROJETO` is not a
+key: in real curricula one number is reused for different projects, and one
+project appears under several numbers.
 
 | Key | Rule |
 |-----|------|
