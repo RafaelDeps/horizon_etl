@@ -46,10 +46,11 @@ full run, and record it in the PR.
 
 ```bash
 .venv/bin/python -m src.scripts.compare_lattes_conversion \
-  --export data/exports/exports_canonical.zip   # a zip from before 2026-11-24
+  --old <folder with old-format lattes_json files>   # extracted from a zip of before 2026-11-24
 ```
 
-The script prints counts only: equal, D1-D13, unexplained, CV edited since.
+The script prints counts only, per area: equal, only in the old payload, only in
+the new one, and the CVs edited since (reported apart).
 **SC-002 holds when `unexplained=0`.** `--show` prints values on the terminal
 for debugging. Do not paste them anywhere public.
 

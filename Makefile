@@ -178,7 +178,7 @@ ingest-sigpesq: prefect-server ## Ingest all SigPesq reports (groups, projects, 
 extract-project-files: prefect-server ## Baixa os PDFs dos projetos e extrai PJ_*.json via Mistral (sob demanda)
 	@$(FLOW_PYTHON) app.py extract_project_files "$(PROJECT_FILES_LIMIT)"
 
-ingest-lattes-download: prefect-server ## Download Lattes curricula via scriptLattes (EARLY_STOP / LATTES_STOP_AFTER / LATTES_RETRY_WORKERS / LATTES_RETRY_PAUSE_MIN)
+ingest-lattes-download: prefect-server ## Download Lattes curricula from the CNPq API (env HORIZON_LATTES_SAMPLE=N downloads only N for a measurement run; EARLY_STOP / LATTES_STOP_AFTER / LATTES_RETRY_WORKERS / LATTES_RETRY_PAUSE_MIN)
 	@$(PORTAL_STOP_ENV) $(FLOW_PYTHON) -m src.flows.lattes.download
 
 ingest-lattes-projects: prefect-server ## Ingest Lattes projects, articles, and education

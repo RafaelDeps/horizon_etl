@@ -56,21 +56,25 @@ O `full_ingestion_pipeline` coordena, em alto nivel:
 
 ## Lattes
 
-O download de curriculos Lattes chama `scriptLattes`, que abre o navegador pelo
-Playwright. Antes de baixar novos JSONs, o flow valida se o Chromium do
-Playwright esta instalado (`validate_script_lattes_runtime`). Para instalar:
+O download de curriculos Lattes (spec 043) usa a API publica do CNPq
+(`busca-cv-lattes-api.cnpq.br`) por HTTP: 9 requisicoes por curriculo
+(`estrutura` e 8 secoes XML). Cada curriculo vira um arquivo
+`cache/lattes_api/<id>`, escrito so quando as 9 requisicoes deram certo, e o flow
+o converte em `data/lattes_json/*.json` no formato que os leitores ja usam
+(`src/core/logic/lattes_api_converter.py`). Nao ha navegador nesse passo; o
+Chromium do Playwright serve so ao agente do SigPesq (spec 039). Endereco da API:
+`HORIZON_LATTES_API_BASE`.
 
-```bash
-.venv/bin/python -m playwright install chromium
-```
+O flow baixa em paralelo os curriculos ausentes e uma parte rotativa dos
+guardados (spec 023). O padrao usa 3 workers. Ajuste com
+`HORIZON_LATTES_DOWNLOAD_WORKERS`; desative com `HORIZON_LATTES_PREFETCH=0` (so
+converte o cache). `HORIZON_LATTES_SAMPLE=N` (ate 10) limita a execucao aos N
+primeiros curriculos a baixar e registra chamadas, bytes e segundos de cada um.
 
-Nao ha Selenium, `chromedriver` nem `CHROME_BINARY` no fluxo. O workflow semanal
-instala so o Chromium do Playwright (spec 039).
-
-Antes da chamada final ao `scriptLattes`, o flow baixa em paralelo os curriculos
-ausentes no cache bruto `cache/`. O padrao usa 3 workers para reduzir o tempo de
-download sem abrir muitas sessoes do Chrome de uma vez. Ajuste com
-`HORIZON_LATTES_DOWNLOAD_WORKERS`; desative com `HORIZON_LATTES_PREFETCH=0`.
+Falha total (spec 043): se pelo menos um download foi tentado e nenhum deu
+certo, o flow converte as copias guardadas, registra
+`Lattes total failure: ...` e termina com falha (saida 1). A fase continua nao
+critica na weekly: as fases seguintes usam as copias guardadas.
 
 ### Team lookup and per-CV timing logs (spec 015)
 
@@ -262,10 +266,10 @@ unchanged (spec 021).
   processed from its stored copy, and with the portal down the run still
   completes with every stored group.
 - **Access check pages**: when the portal limits access, it serves its
-  reCAPTCHA page instead of the curriculum. That page has no
-  "Currículo do Sistema de Currículos Lattes (…)" title, and scriptLattes
-  would turn it into a "Nome-nao-identificado" CV with no items. The download
-  rejects such a page:
+  reCAPTCHA page instead of the data. The API client raises an access check
+  error for it (HTML instead of JSON/XML), and a stored file must be a complete
+  bundle of that curriculum (`is_curriculum_bundle`). The download rejects such
+  a page:
   - a refresh keeps the cached copy;
   - a new curriculum is not cached, and is tried again on the next run.
 
