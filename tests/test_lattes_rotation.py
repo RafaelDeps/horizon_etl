@@ -1,21 +1,25 @@
 """Spec 023, US1: Lattes curricula are downloaded when missing plus a rotating
 share of cached ones, and a failed refresh keeps the cached copy."""
 
+import json
 import os
 import threading
 
 from src.adapters.sources.raw_store import JsonDownloadManifest
+from src.core.logic.lattes_bundle import bundle_to_dict
+from src.core.ports.lattes_source import LattesDownloadError
 from src.flows.lattes.download import rotate_lattes_downloads
+from tests.lattes_api_fakes import make_bundle
 
 IDS = [f"{i:016d}" for i in range(1, 9)]
 
 
 def _page(lattes_id, version):
-    """A curriculum page as the portal serves it (its title names the owner)."""
-    return (
-        "<html><head><title>Currículo do Sistema de Currículos Lattes "
-        f"(Pessoa {lattes_id})</title></head><body>{version}</body></html>"
-    )
+    """A stored curriculum as the API client writes it (spec 043): a bundle
+    whose ``downloaded_at`` carries the version mark."""
+    bundle = make_bundle(lattes_id)
+    bundle.downloaded_at = version
+    return json.dumps(bundle_to_dict(bundle))
 
 
 CAPTCHA = "<html><head><script src='recaptcha__en.js'></script></head></html>"
@@ -34,7 +38,7 @@ class FakeDownloader:
         with self._lock:
             self.calls.append(lattes_id)
         if lattes_id in self.failing:
-            raise RuntimeError("portal timeout")
+            raise LattesDownloadError("portal timeout")
         with open(os.path.join(directory, lattes_id), "w") as f:
             f.write(_page(lattes_id, self.version))
 

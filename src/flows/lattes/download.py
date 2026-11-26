@@ -1,28 +1,41 @@
-import contextlib
+import json
 import os
 import re
 import shutil
 import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
-from platform import system
 from typing import Callable, Dict, List, Optional, Tuple
 
 from loguru import logger
 from prefect import flow, task
 
+from src.adapters.sources.lattes_api_client import LattesApiClient
 from src.adapters.sources.raw_store import JsonDownloadManifest
 from src.core.logic.access_check_retry import (
     AccessCheckRetrySettings,
     access_check_retry_settings,
 )
-from src.core.logic.lattes_generators import LattesConfigGenerator, LattesListGenerator
+from src.core.logic.lattes_api_converter import convert_bundle
+from src.core.logic.lattes_bundle import (
+    is_curriculum_bundle,
+    lattes_json_file_name,
+    read_bundle,
+    write_bundle,
+)
+from src.core.logic.lattes_generators import LattesListGenerator
 from src.core.logic.portal_stop import PortalStop, portal_stop_settings
 from src.core.logic.raw_rotation import (
     counts_line,
     download_counts,
+    is_total_failure,
     plan_downloads,
     refresh_settings,
+)
+from src.core.ports.lattes_source import (  # noqa: F401  (re-exported)
+    AccessCheckPage,
+    CurriculumUnavailable,
+    LattesDownloadError,
 )
 from src.core.ports.raw_store import IDownloadManifest
 from src.flows.portal_stops import record_access_check_retry, record_portal_stop
@@ -30,28 +43,24 @@ from src.notifications.telegram import telegram_flow_state_handlers
 
 LATTES_ID_RE = re.compile(r"(?<!\d)\d{16}(?!\d)")
 DEFAULT_LATTES_PREFETCH_WORKERS = 3
-LATTES_PLAYWRIGHT_NAV_TIMEOUT_MS = 50_000
 LATTES_PREFETCH_ENABLED_ENV = "HORIZON_LATTES_PREFETCH"
 LATTES_PREFETCH_WORKERS_ENV = "HORIZON_LATTES_DOWNLOAD_WORKERS"
-# scriptLattes.baixaCVLattes retries timeouts/connection-resets *forever*
-# (a `continue` that never increments its attempt counter), so a flaky
-# lattes.cnpq.br hangs the whole phase. Bound the retries per CV so a stuck
-# curriculum fails fast and is skipped by prefetch_lattes_cache.
+# Attempts per curriculum and the sleep between them. The API client reads the
+# same variables (contracts/lattes-api.md); the getters stay for the flow.
 LATTES_DOWNLOAD_MAX_ATTEMPTS_ENV = "HORIZON_LATTES_DOWNLOAD_MAX_ATTEMPTS"
 LATTES_DOWNLOAD_RETRY_SLEEP_S_ENV = "HORIZON_LATTES_DOWNLOAD_RETRY_SLEEP_S"
 DEFAULT_LATTES_DOWNLOAD_MAX_ATTEMPTS = 2
 DEFAULT_LATTES_DOWNLOAD_RETRY_SLEEP_S = 30
+# Spec 043: a planning/measurement run downloads at most this many curricula.
+LATTES_SAMPLE_ENV = "HORIZON_LATTES_SAMPLE"
+MAX_LATTES_SAMPLE = 10
+LATTES_API_CACHE = "lattes_api"
 LattesDownloader = Callable[[str, str], None]
 
 
-class ScriptLattesRuntimeError(RuntimeError):
-    """Raised when the local browser runtime cannot support scriptLattes."""
-
-
-class AccessCheckPage(ScriptLattesRuntimeError):
-    """The portal served its access check page instead of the curriculum.
-    Told apart from the other failures so it can be asked again later in the
-    same run (spec 025, research R1)."""
+class LattesTotalFailure(RuntimeError):
+    """At least one curriculum was attempted and none was downloaded (spec 043,
+    FR-008): the phase ends Failed so the outage is not hidden."""
 
 
 # from research_domain_lib.repository.researcher_repository import ResearcherRepository
@@ -138,137 +147,20 @@ def collect_lattes_ids_from_list(list_path: str) -> List[str]:
     return ids
 
 
-def _check_playwright_chromium() -> bool:
-    try:
-        from playwright.sync_api import sync_playwright
-
-        with sync_playwright() as p:
-            browser = p.chromium.launch(headless=True)
-            browser.close()
-        return True
-    except Exception:
-        return False
-
-
-def validate_script_lattes_runtime() -> str:
-    """Validate that Playwright Chromium is available for scriptLattes."""
-    try:
-        from playwright.sync_api import sync_playwright  # noqa: F401
-    except ImportError as exc:
-        raise ScriptLattesRuntimeError(
-            "Playwright is not installed. Run: pip install playwright && playwright install chromium"
-        ) from exc
-
-    if not _check_playwright_chromium():
-        raise ScriptLattesRuntimeError(
-            "Playwright Chromium is not installed. Run: playwright install chromium"
+def api_downloader(lattes_id: str, directory: str) -> None:
+    """The default ``LattesDownloader`` (spec 043): the nine API requests of one
+    curriculum, then one bundle file ``<directory>/<id16>``, written only when
+    every request worked. In a sample run it logs calls, bytes and seconds per
+    curriculum (ids and counts only)."""
+    started = time.monotonic()
+    bundle = LattesApiClient().fetch(lattes_id)
+    write_bundle(directory, bundle)
+    if os.environ.get(LATTES_SAMPLE_ENV):
+        logger.info(
+            f"Lattes sample {lattes_id}: calls={bundle.calls} "
+            f"bytes={bundle.bytes_received} "
+            f"seconds={time.monotonic() - started:.1f}"
         )
-
-    return "playwright-chromium"
-
-
-def patch_script_lattes_runtime() -> None:
-    try:
-        import scriptLattes.baixaLattes as baixa_lattes
-    except ImportError as exc:
-        raise ScriptLattesRuntimeError("scriptLattes is not installed.") from exc
-
-    if getattr(baixa_lattes, "_horizon_runtime_patched", False):
-        return
-
-    def get_data(id_lattes, diretorio):
-        rob = baixa_lattes.LattesRobot(results_dir=diretorio)
-        print(
-            f"Baixando CV Lattes: {id_lattes}. "
-            "Este processo pode demorar alguns segundos."
-        )
-        rob.load_codes(id_lattes)
-        rob.check_downloaded_cvs()
-
-        try:
-            rob.create_browser()
-            rob.context.set_default_navigation_timeout(LATTES_PLAYWRIGHT_NAV_TIMEOUT_MS)
-            rob.collect_html_cvs(0, None)
-        finally:
-            if getattr(rob, "browser", None):
-                rob.browser.close()
-            if getattr(rob, "playwright", None):
-                rob.playwright.stop()
-
-    baixa_lattes.__get_data = get_data
-
-    def bounded_baixa_cv_lattes(id_lattes: str, diretorio: str) -> None:
-        """Bounded replacement for ``baixaCVLattes``.
-
-        The stock implementation wants forever on timeouts/connection-resets
-        (its ``continue`` never counts up), which stalls the phase against a
-        flaky ``lattes.cnpq.br``. Cap attempts so a stuck CV raises and is
-        skipped by ``prefetch_lattes_cache``.
-        """
-        max_attempts = get_lattes_download_max_attempts()
-        retry_sleep_s = get_lattes_download_retry_sleep_s()
-        timeout_type = baixa_lattes.PlaywrightTimeoutError or Exception
-        for attempt in range(1, max_attempts + 1):
-            destino = os.path.join(diretorio, id_lattes)
-            if os.path.exists(destino):
-                return
-            try:
-                baixa_lattes.__get_data(id_lattes, diretorio)
-            except timeout_type:
-                if attempt >= max_attempts:
-                    raise
-                logger.warning(
-                    f"Lattes {id_lattes} navigation timeout (attempt "
-                    f"{attempt}/{max_attempts}), retrying in {retry_sleep_s}s."
-                )
-                time.sleep(retry_sleep_s)
-                continue
-            except Exception as exc:
-                text = str(exc)
-                if "ERR_CONNECTION_REFUSED" in text or "ERR_CONNECTION_RESET" in text:
-                    if attempt >= max_attempts:
-                        raise
-                    logger.warning(
-                        f"Lattes {id_lattes} connection error (attempt "
-                        f"{attempt}/{max_attempts}), retrying in {retry_sleep_s}s."
-                    )
-                    time.sleep(retry_sleep_s)
-                    continue
-                raise
-            if os.path.exists(destino):
-                return
-            if attempt >= max_attempts:
-                raise ScriptLattesRuntimeError(
-                    f"scriptLattes did not create the cache file for Lattes ID "
-                    f"{id_lattes}"
-                )
-
-    baixa_lattes.baixaCVLattes = bounded_baixa_cv_lattes
-    baixa_lattes._horizon_runtime_patched = True
-
-
-def _script_lattes_downloader(lattes_id: str, cache_dir: str) -> None:
-    import scriptLattes.baixaLattes as baixa_lattes
-
-    baixa_lattes.baixaCVLattes(lattes_id, cache_dir)
-
-
-# A curriculum page names its owner in the title. When the portal limits
-# access it serves its reCAPTCHA page instead (about 18 KB, no such title);
-# scriptLattes then builds a "Nome-nao-identificado" CV with no items. Such a
-# page is a failed download, never a cached curriculum (spec 023).
-_CURRICULUM_TITLE = re.compile(
-    rb"<title>\s*Curr\S*culo do Sistema de Curr\S*culos Lattes \("
-)
-
-
-def is_curriculum_page(path: Path) -> bool:
-    try:
-        with open(path, "rb") as f:
-            head = f.read(65536)
-    except OSError:
-        return False
-    return bool(_CURRICULUM_TITLE.search(head))
 
 
 def _download_lattes_to_cache(
@@ -278,14 +170,13 @@ def _download_lattes_to_cache(
 
     cached_file = Path(cache_dir) / lattes_id
     if not cached_file.exists():
-        raise ScriptLattesRuntimeError(
-            f"scriptLattes did not create the cache file for Lattes ID {lattes_id}"
+        raise LattesDownloadError(
+            f"The downloader did not create the cache file for Lattes ID {lattes_id}"
         )
-    if not is_curriculum_page(cached_file):
+    if not is_curriculum_bundle(cached_file, lattes_id):
         cached_file.unlink()  # tried again on the next run (spec 023)
         raise AccessCheckPage(
-            f"The portal served no curriculum for Lattes ID {lattes_id} "
-            "(access check page)"
+            f"No curriculum was served for Lattes ID {lattes_id} " "(access check page)"
         )
 
 
@@ -346,8 +237,7 @@ def prefetch_lattes_cache(
         return []
 
     if downloader is None:
-        patch_script_lattes_runtime()
-        downloader = _script_lattes_downloader
+        downloader = api_downloader
 
     worker_count = min(max_workers, len(missing_ids))
     logger.info(
@@ -444,8 +334,7 @@ def refresh_lattes_cache(
     if max_workers < 1:
         raise ValueError("max_workers must be >= 1")
     if downloader is None:
-        patch_script_lattes_runtime()
-        downloader = _script_lattes_downloader
+        downloader = api_downloader
     cache_path = Path(cache_dir)
     work = cache_path / ".refresh" / time.strftime("%Y%m%dT%H%M%S")
     work.mkdir(parents=True, exist_ok=True)
@@ -456,14 +345,14 @@ def refresh_lattes_cache(
         downloader(lattes_id, str(folder))
         fresh = folder / lattes_id
         if not fresh.exists():
-            raise ScriptLattesRuntimeError(
-                f"scriptLattes did not create the file for Lattes ID {lattes_id}"
+            raise LattesDownloadError(
+                f"The downloader did not create the file for Lattes ID {lattes_id}"
             )
-        if not is_curriculum_page(fresh):
+        if not is_curriculum_bundle(fresh, lattes_id):
             # The cached copy stays: the portal's access check page is not a
             # newer curriculum.
             raise AccessCheckPage(
-                f"The portal served no curriculum for Lattes ID {lattes_id} "
+                f"No curriculum was served for Lattes ID {lattes_id} "
                 "(access check page)"
             )
         os.replace(fresh, cache_path / lattes_id)
@@ -514,6 +403,7 @@ def rotate_lattes_downloads(
     access check page are asked again once, after a pause. Returns the
     download counts."""
     plan = plan_downloads(lattes_ids, manifest.dates(), share=share, full=full)
+    plan = cap_to_sample(plan)
     if retry is None:
         retry = access_check_retry_settings()
     now = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
@@ -655,6 +545,88 @@ def _retry_access_checked(
         "done": set(recovered) | set(not_tried),
         "elapsed_s": round(time.monotonic() - started, 1),
     }
+
+
+def lattes_sample_size() -> Optional[int]:
+    """``HORIZON_LATTES_SAMPLE=N`` (an integer from 1 to 10) for a planning run
+    that downloads only the first N curricula that need a download; anything
+    else is logged and ignored."""
+    raw = (os.environ.get(LATTES_SAMPLE_ENV) or "").strip()
+    if not raw:
+        return None
+    try:
+        size = int(raw)
+    except ValueError:
+        size = 0
+    if not 1 <= size <= MAX_LATTES_SAMPLE:
+        logger.warning(
+            f"Ignoring {LATTES_SAMPLE_ENV}={raw!r}: expected an integer from 1 "
+            f"to {MAX_LATTES_SAMPLE}."
+        )
+        return None
+    return size
+
+
+def cap_to_sample(plan):
+    """The plan of a sample run: the first N of ``plan.to_download``."""
+    size = lattes_sample_size()
+    if size is None or len(plan.to_download) <= size:
+        return plan
+    new = plan.new[:size]
+    refresh = plan.refresh[: size - len(new)]
+    logger.info(
+        f"Sample run: {len(new) + len(refresh)} of {len(plan.to_download)} "
+        f"curricula will be downloaded ({LATTES_SAMPLE_ENV}={size})."
+    )
+    return type(plan)(new=new, refresh=refresh, reuse=plan.reuse)
+
+
+def purge_old_html(old_cache_dir: str, stored_ids: List[str]) -> int:
+    """Deletes the old HTML pages (scriptLattes era) ``cache/<id16>`` of every id whose bundle
+    is stored (spec 043, research R5). An old copy stays until its new bundle
+    exists (constitution, raw inputs rule)."""
+    removed = 0
+    for lattes_id in stored_ids:
+        old = Path(old_cache_dir) / lattes_id
+        if old.is_file():
+            old.unlink()
+            removed += 1
+    if removed:
+        logger.info(f"Removed {removed} old Lattes HTML copies from {old_cache_dir}")
+    return removed
+
+
+def write_lattes_json(
+    cache_dir: str, output_dir: str, lattes_ids: List[str]
+) -> Tuple[int, int]:
+    """Converts the stored bundle of each listed id into its JSON file
+    (``{index:02d}_{Name}_{id16}.json``, index = position in ``lattes.list``).
+    A bundle that is not valid, or whose conversion fails, is logged by id and
+    gets no file. Returns (files written, skipped)."""
+    out = Path(output_dir)
+    out.mkdir(parents=True, exist_ok=True)
+    written = skipped = 0
+    for index, lattes_id in enumerate(lattes_ids):
+        path = Path(cache_dir) / lattes_id
+        if not path.exists():
+            continue  # never downloaded: finish_lattes_listing reports it
+        try:
+            if not is_curriculum_bundle(path, lattes_id):
+                raise ValueError("the stored bundle is not a complete curriculum")
+            data = convert_bundle(read_bundle(path))
+            name = (data.get("informacoes_pessoais") or {}).get("nome_completo", "")
+            target = out / lattes_json_file_name(index, name, lattes_id)
+            target.write_text(
+                json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8"
+            )
+            written += 1
+        except Exception as exc:
+            skipped += 1
+            logger.warning(
+                f"Lattes {lattes_id} not converted ({exc.__class__.__name__}): {exc}"
+            )
+    logger.info(f"converted lattes: files={written} skipped={skipped}")
+    return written, skipped
 
 
 @task
@@ -811,14 +783,6 @@ def get_researchers_from_db() -> List[Dict]:
 
 
 @task
-def generate_config(output_dir: str, list_path: str, cache_dir: str) -> str:
-    config_gen = LattesConfigGenerator()
-    config_path = os.path.abspath("lattes.config")
-    config_gen.generate(config_path, output_dir, list_path, cache_dir=cache_dir)
-    return config_path
-
-
-@task
 def generate_list(researchers: List[Dict]) -> str:
     list_gen = LattesListGenerator()
     list_path = os.path.abspath(os.path.join("data", "lattes_run", "lattes.list"))
@@ -827,33 +791,12 @@ def generate_list(researchers: List[Dict]) -> str:
     return list_path
 
 
-@task
-def run_script_lattes_real(config_path: str):
-    try:
-        from scriptLattes.run import executar_scriptLattes
-
-        patch_script_lattes_runtime()
-        logger.info(f"Starting real scriptLattes execution with config: {config_path}")
-        # Run with somente_json=True since we are an ETL pipeline.
-        # Spec 029: the library prints curriculum lines (phones, documents)
-        # on stdout and the public run log keeps them; drop them. stderr and
-        # the loguru messages are not touched.
-        with open(os.devnull, "w") as devnull, contextlib.redirect_stdout(devnull):
-            executar_scriptLattes(config_path, somente_json=True)
-        logger.info("Real scriptLattes execution finished.")
-    except ImportError:
-        logger.error("scriptLattes library not found. Please install it.")
-        raise
-    except Exception as e:
-        logger.error(f"scriptLattes execution failed: {e}")
-        raise
-
-
 @flow(name="Download Lattes Curricula", **telegram_flow_state_handlers())
 def download_lattes_flow():
     base_dir = os.path.abspath("data")
     output_dir = os.path.join(base_dir, "lattes_json")
-    cache_dir = os.path.abspath("cache")
+    old_cache_dir = os.path.abspath("cache")
+    cache_dir = os.path.join(old_cache_dir, LATTES_API_CACHE)
 
     override_list_path = os.path.abspath("data/lattes_run/lattes.list")
 
@@ -870,20 +813,11 @@ def download_lattes_flow():
         raise ValueError(f"No valid 16-digit Lattes IDs found in {list_path}")
     logger.info(f"Preparing to download {len(lattes_ids)} Lattes curricula.")
 
-    validate_script_lattes_runtime()
-    logger.info("Playwright Chromium runtime validated for scriptLattes.")
-
-    removed_jsons = clean_lattes_json_output(output_dir)
-    if removed_jsons:
-        logger.info(
-            f"Removed {removed_jsons} stale Lattes JSON files from {output_dir}"
-        )
-
-    effective_list_path = list_path
+    counts: Optional[Dict[str, object]] = None
     if is_lattes_prefetch_enabled():
         # Spec 023: missing curricula plus a rotating share of cached ones.
         share, full = refresh_settings()
-        rotate_lattes_downloads(
+        counts = rotate_lattes_downloads(
             lattes_ids,
             cache_dir,
             JsonDownloadManifest(cache_dir=cache_dir),  # data/raw/lattes/
@@ -891,25 +825,30 @@ def download_lattes_flow():
             full,
             max_workers=get_lattes_prefetch_workers(),
         )
-        cache_path = Path(cache_dir)
-        failed_ids = {lid for lid in lattes_ids if not (cache_path / lid).exists()}
-        if failed_ids:
-            tmp_list = os.path.abspath("lattes_effective.list")
-            with open(tmp_list, "w") as f:
-                for line in Path(list_path).read_text().splitlines():
-                    match = LATTES_ID_RE.search(line)
-                    if match and match.group(0) in failed_ids:
-                        continue
-                    f.write(line + "\n")
-            effective_list_path = tmp_list
-            logger.info(
-                f"Excluded {len(failed_ids)} failed IDs from scriptLattes run: {failed_ids}"
-            )
     else:
         logger.info(f"Lattes cache prefetch disabled by {LATTES_PREFETCH_ENABLED_ENV}.")
 
-    config_path = generate_config(output_dir, effective_list_path, cache_dir)
-    run_script_lattes_real(config_path)
+    stored = [lid for lid in lattes_ids if (Path(cache_dir) / lid).exists()]
+    purge_old_html(old_cache_dir, stored)
+
+    removed_jsons = clean_lattes_json_output(output_dir)
+    if removed_jsons:
+        logger.info(
+            f"Removed {removed_jsons} stale Lattes JSON files from {output_dir}"
+        )
+    write_lattes_json(cache_dir, output_dir, lattes_ids)
+
+    # Spec 043 (FR-008): after the JSON of the stored copies is written, a run
+    # that attempted downloads and got none ends Failed, loud and non-critical.
+    if counts is not None and is_total_failure(counts):
+        attempted = counts["new"] + counts["refreshed"] + counts["failed"]
+        message = (
+            f"Lattes total failure: {attempted} attempted, 0 succeeded "
+            f"(failed={counts['failed']} not_tried={counts.get('stopped', 0)}); "
+            "later phases use the stored copies"
+        )
+        logger.error(message)
+        raise LattesTotalFailure(message)
 
 
 if __name__ == "__main__":

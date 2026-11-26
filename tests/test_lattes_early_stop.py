@@ -11,15 +11,17 @@ import pytest
 import src.flows.portal_stops as portal_stops
 from src.adapters.sources.raw_store import JsonDownloadManifest
 from src.core.logic.raw_rotation import plan_downloads
+from src.core.ports.lattes_source import LattesDownloadError
 from src.flows.lattes.download import rotate_lattes_downloads
-from tests.test_lattes_rotation import CAPTCHA, _page
+from tests.test_lattes_rotation import _page
 
 IDS = [f"{i:016d}" for i in range(1, 21)]
 
 
 class Portal:
-    """Writes ``<dir>/<id>``: the curriculum, or the access check page for
-    the requests that ``blocked(n)`` marks (n counts from 1)."""
+    """Writes ``<dir>/<id>``: the curriculum, or fails with
+    ``LattesDownloadError`` for the requests that ``blocked(n)`` marks (n
+    counts from 1)."""
 
     def __init__(self, blocked=lambda n: True):
         self.blocked = blocked
@@ -30,8 +32,10 @@ class Portal:
         with self._lock:
             self.calls.append(lattes_id)
             n = len(self.calls)
+        if self.blocked(n):
+            raise LattesDownloadError(f"blocked: {lattes_id}")
         with open(os.path.join(directory, lattes_id), "w") as f:
-            f.write(CAPTCHA if self.blocked(n) else _page(lattes_id, "v2"))
+            f.write(_page(lattes_id, "v2"))
 
 
 @pytest.fixture(autouse=True)

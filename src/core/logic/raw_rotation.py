@@ -122,3 +122,12 @@ def counts_line(source: str, counts: Mapping[str, object]) -> str:
             else ""
         )
     )
+
+
+def is_total_failure(counts: Mapping[str, object]) -> bool:
+    """Spec 043 (FR-008, research R11): at least one download was attempted and
+    none worked. ``attempted = new + refreshed + failed``; the ``stopped`` ones
+    were never tried, and a run that reused everything attempted nothing."""
+    succeeded = int(counts.get("new", 0)) + int(counts.get("refreshed", 0))
+    attempted = succeeded + int(counts.get("failed", 0))
+    return attempted >= 1 and succeeded == 0
