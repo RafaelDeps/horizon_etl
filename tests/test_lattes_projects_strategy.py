@@ -70,3 +70,23 @@ def test_without_fragments_the_output_is_unchanged():
     assert mapped["coordinator_name"] == OWNER
     assert mapped["researcher_names"] == ["Maria da Silva"]
     assert mapped["student_names"] == ["João Lima"]
+
+
+def test_role_label_members_are_skipped():
+    # Branch 042: "- Integrante" and "Bolsista" are role labels, not people.
+    mapped = LattesProjectMappingStrategy(OWNER).map_row(
+        _row(
+            [
+                {"nome": OWNER, "papel": "Coordenador"},
+                {"nome": "- Integrante", "papel": "Integrante"},
+                {"nome": "- Coordenador", "papel": "Integrante"},
+                {"nome": "Bolsista", "papel": "Bolsista"},
+                {"nome": "João Integrante", "papel": "Integrante"},
+                {"nome": "D", "papel": "Integrante"},
+            ]
+        )
+    )
+
+    assert mapped["coordinator_name"] == OWNER
+    assert mapped["researcher_names"] == ["João Integrante"]
+    assert mapped["student_names"] == []

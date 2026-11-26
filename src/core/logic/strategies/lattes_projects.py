@@ -1,9 +1,9 @@
 from datetime import datetime
-from typing import Any, Dict, List
+from typing import Any, Dict
 
 from src.adapters.sources.lattes_parser import LattesParser
 from src.core.logic.initiative_identity import build_identity_key
-from src.core.logic.person_name_rules import is_name_fragment
+from src.core.logic.person_name_rules import is_name_fragment, is_role_label
 
 from .base import ProjectMappingStrategy
 
@@ -56,7 +56,8 @@ class LattesProjectMappingStrategy(ProjectMappingStrategy):
         for m in raw_members:
             m_name = m.get("nome", "")
             # Branch 041: "D", "J" or "-" in the member list are not people.
-            if is_name_fragment(m_name):
+            # Branch 042: so are role labels ("- Integrante", "Bolsista").
+            if is_name_fragment(m_name) or is_role_label(m_name):
                 continue
             m_role = m.get("papel", "Integrante").lower()
 
