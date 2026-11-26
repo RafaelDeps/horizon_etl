@@ -8,7 +8,7 @@ the same day.
 Every Lattes CV download fails. The local weekly run of 2026-11-26 logged:
 
 ```
-Failed to download Lattes 7669424892183133, skipping: scriptLattes did not create the cache file for Lattes ID 7669424892183133
+Failed to download Lattes <lattes-id>, skipping: scriptLattes did not create the cache file for Lattes ID <lattes-id>
 portal given up: lattes reason=failures_in_a_row limit=5 failures after=18.7s failures=5 successes=0
 downloads lattes: new=0 refreshed=0 reused=0 failed=7 reused_after_failure=0 stopped=428
 ```
