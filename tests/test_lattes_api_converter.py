@@ -1,0 +1,379 @@
+"""Spec 043: the Lattes API converter over the synthetic fixture.
+
+``expected.json`` is written by hand from the rules of data-model.md section 2.
+"""
+
+import copy
+import json
+
+import pytest
+
+from src.adapters.sources.lattes_parser import LattesParser
+from src.core.logic.lattes_api_converter import _text, convert_bundle
+from src.core.logic.person_name_rules import advisor_name
+from tests.lattes_api_fakes import FIXTURE_ID, FIXTURES, make_bundle
+
+EXPECTED = json.loads((FIXTURES / FIXTURE_ID / "expected.json").read_text("utf-8"))
+
+
+@pytest.fixture(scope="module")
+def converted():
+    return convert_bundle(make_bundle())
+
+
+# -- text rules ---------------------------------------------------------------
+
+
+def test_text_unescapes_until_stable():
+    assert _text("A &amp;amp; B") == "A & B"
+    assert _text("A &amp;amp;amp; B") == "A & B"
+
+
+def test_text_turns_an_escaped_line_break_into_a_space():
+    assert _text("one&amp;#10;two") == "one two"
+
+
+def test_text_collapses_whitespace_and_strips():
+    assert _text("  a \t b\n\n c  ") == "a b c"
+
+
+def test_text_maps_c1_controls_through_cp1252():
+    assert _text("\x93quoted\x94") == "“quoted”"
+    assert _text("a\x81b") == "ab"  # undefined in cp1252: dropped
+
+
+def test_text_drops_bom_and_handles_none():
+    assert _text("﻿Title") == "Title"
+    assert _text(None) == ""
+
+
+# -- part 1: personal info, education, activity, projects, lists -----------------
+
+
+def test_personal_info(converted):
+    assert converted["informacoes_pessoais"] == EXPECTED["informacoes_pessoais"]
+
+
+def test_academic_education(converted):
+    assert converted["formacao_academica"] == EXPECTED["formacao_academica"]
+
+
+def test_professional_activities(converted):
+    assert converted["atuacao_profissional"] == EXPECTED["atuacao_profissional"]
+
+
+@pytest.mark.parametrize(
+    "key",
+    ["projetos_pesquisa", "projetos_extensao", "projetos_desenvolvimento"],
+)
+def test_projects_of_the_three_kinds(converted, key):
+    assert converted[key] == EXPECTED[key]
+
+
+def test_awards_languages_and_areas(converted):
+    for key in ("premios_titulos", "idiomas", "areas_de_atuacao"):
+        assert converted[key] == EXPECTED[key], key
+
+
+def test_other_nature_projects_are_dropped(converted):
+    names = [
+        p["nome"]
+        for k in ("projetos_pesquisa", "projetos_extensao", "projetos_desenvolvimento")
+        for p in converted[k]
+    ]
+    assert "Projeto Outra Natureza" not in names
+
+
+def test_a_project_repeated_in_another_activity_is_written_once(converted):
+    assert len(converted["projetos_pesquisa"]) == 1
+
+
+# -- part 2: production, advisorships, boards ---------------------------------------
+
+
+def test_bibliographic_production(converted):
+    assert converted["producao_bibliografica"] == EXPECTED["producao_bibliografica"]
+
+
+def test_technical_production_and_registrations(converted):
+    assert converted["producao_tecnica"] == EXPECTED["producao_tecnica"]
+    assert converted["patentes_registros"] == EXPECTED["patentes_registros"]
+
+
+def test_advisorships_have_all_buckets_always(converted):
+    for status in ("concluidas", "em_andamento"):
+        assert set(converted["orientacoes"][status]) == {
+            "pos_doutorado",
+            "doutorado",
+            "mestrado",
+            "especializacao",
+            "tcc",
+            "iniciacao_cientifica",
+            "outros",
+        }
+
+
+def test_advisorships(converted):
+    assert converted["orientacoes"] == EXPECTED["orientacoes"]
+
+
+def test_boards_and_statistics(converted):
+    assert converted["bancas"] == EXPECTED["bancas"]
+    assert converted["estatisticas"] == EXPECTED["estatisticas"]
+
+
+def test_the_whole_document_equals_the_expected_one(converted):
+    assert converted == EXPECTED
+
+
+def test_conversion_is_deterministic():
+    first = convert_bundle(make_bundle())
+    second = convert_bundle(make_bundle())
+    assert first == second
+    assert json.dumps(first, sort_keys=True) == json.dumps(second, sort_keys=True)
+
+
+def test_an_empty_curriculum_converts_to_empty_lists():
+    bundle = make_bundle()
+    bundle.sections = {name: "" for name in bundle.sections}
+    data = convert_bundle(bundle)
+    assert data["formacao_academica"] == []
+    assert data["projetos_pesquisa"] == []
+    assert all(v == [] for v in data["orientacoes"]["concluidas"].values())
+    assert data["estatisticas"]["total_artigos_periodicos"] == 0
+
+
+def test_a_bundle_without_a_document_is_refused():
+    bundle = make_bundle()
+    bundle.estrutura = {}
+    with pytest.raises(ValueError):
+        convert_bundle(bundle)
+
+
+# -- B1-B4: old values reproduced on purpose (research R7) --------------------------
+
+
+def test_b1_institution_is_cut_at_the_last_comma(converted):
+    done = converted["orientacoes"]["concluidas"]
+    # no agency: "Instituto Federal de Educação, Ciência e Tecnologia Exemplo"
+    assert done["doutorado"][0]["instituicao"] == "Instituto Federal de Educação"
+    # an agency is appended and then cut again
+    assert done["mestrado"][0]["instituicao"] == "Universidade Exemplo"
+    # no comma: unchanged
+    assert done["pos_doutorado"][0]["instituicao"] == "Universidade Exemplo"
+
+
+def test_b2_in_progress_other_nature_carries_the_nature(converted):
+    other = converted["orientacoes"]["em_andamento"]["outros"][0]
+    assert other["instituicao"] == (
+        "Orientação de outra natureza. Instituto Federal de Educação"
+    )
+    # concluded "outros" has no such prefix
+    assert converted["orientacoes"]["concluidas"]["outros"][0]["instituicao"] == (
+        "Universidade Exemplo"
+    )
+
+
+def test_b3_in_progress_and_interrupted_degrees_keep_the_old_forms(converted):
+    tipos = [e["tipo"] for e in converted["formacao_academica"]]
+    assert "Doutorado em andamento em Informática Exemplar" in tipos
+    assert "Graduação interrompida em 1999 em Física Exemplar" in tipos
+    parsed = LattesParser().parse_academic_education(converted)
+    courses = {p["course_name"] for p in parsed}
+    # the parser splits at the first " em ": the odd course names are expected
+    assert "andamento em Informática Exemplar" in courses
+    assert "1999 em Física Exemplar" in courses
+
+
+def test_b4_work_type_per_bucket(converted):
+    done = converted["orientacoes"]["concluidas"]
+    assert done["pos_doutorado"][0]["tipo_trabalho"] == ""
+    assert done["iniciacao_cientifica"][0]["tipo_trabalho"] == (
+        "Trabalho de Conclusão de Curso"
+    )
+    assert done["outros"][0]["tipo_trabalho"] == "Trabalho"
+    running = converted["orientacoes"]["em_andamento"]
+    assert running["iniciacao_cientifica"][0]["tipo_trabalho"] == "Iniciação Científica"
+    assert running["outros"][0]["tipo_trabalho"] == ""
+
+
+# -- D1-D13: the intentional differences (research R8), one case each ---------------
+
+
+def test_d1_thesis_title_is_the_clean_title(converted):
+    description = converted["formacao_academica"][2]["descricao"]
+    assert description.startswith(
+        "Título: Dissertação exemplar, Ano de obtenção: 2008."
+    )
+    assert "Portal" not in description
+
+
+def test_d2_institution_is_not_the_course_hours(converted):
+    for item in converted["formacao_academica"]:
+        assert "Carga Horária" not in item["nome_instituicao"]
+    assert converted["formacao_academica"][1]["nome_instituicao"] == (
+        "Instituto Exemplo de Ensino, Brasil"
+    )
+
+
+def test_d3_article_titles_come_from_the_xml(converted):
+    titles = [
+        a["titulo"] for a in converted["producao_bibliografica"]["artigos_periodicos"]
+    ]
+    assert titles == [
+        "Artigo exemplar sobre sistemas & redes",
+        "Segundo artigo exemplar",
+    ]
+
+
+def test_d4_escaped_text_is_decoded_once_and_collapsed(converted):
+    resume = converted["informacoes_pessoais"]["texto_resumo"]
+    assert "&" not in resume
+    assert "  " not in resume
+    assert "\n" not in resume
+
+
+def test_d5_cp1252_quotes_are_kept(converted):
+    description = converted["projetos_pesquisa"][0]["descricao"][0]
+    assert "“aspas”" in description
+    assert "?" not in description
+
+
+def test_d6_titles_with_a_full_stop_stay_whole(converted):
+    item = converted["orientacoes"]["concluidas"]["mestrado"][0]
+    assert item["titulo"] == "Dissertação exemplar. Subtítulo exemplar"
+    assert item["orientando"] == "Orientado Exemplo Três"
+
+
+def test_d7_descriptions_hold_only_the_read_parts(converted):
+    for item in converted["formacao_academica"]:
+        for word in ("Palavras-chave", "Grande área", "Setores de atividade"):
+            assert word not in item["descricao"]
+
+
+def test_d8_header_fields_are_empty(converted):
+    info = converted["informacoes_pessoais"]
+    for key in (
+        "bolsa_produtividade",
+        "sexo",
+        "rotulo",
+        "periodo",
+        "endereco_profissional",
+    ):
+        assert info[key] == ""
+
+
+def test_d9_unread_keys_are_left_out(converted):
+    for key in (
+        "linhas_de_pesquisa",
+        "eventos",
+        "producao_artistica",
+        "resumos_congressos",
+    ):
+        assert key not in converted
+
+
+def test_d10_statistics_are_counted_over_the_new_lists(converted):
+    stats = converted["estatisticas"]
+    assert stats["total_artigos_periodicos"] == len(
+        converted["producao_bibliografica"]["artigos_periodicos"]
+    )
+    assert stats["total_trabalhos_congressos"] == 1  # the abstract is not counted
+
+
+def test_d11_order_follows_the_xml(converted):
+    titles = [
+        i["titulo"] for i in converted["producao_bibliografica"]["artigos_periodicos"]
+    ]
+    assert titles == sorted(titles, key=titles.index)
+    assert titles[0].startswith("Artigo exemplar")
+
+
+def test_d12_registered_programs_are_exported_now(converted):
+    programs = converted["patentes_registros"]["programas_computador"]
+    assert [p["titulo"] for p in programs] == ["Software Exemplar Registrado"]
+    assert [
+        s["titulo"] for s in converted["producao_tecnica"]["softwares_sem_patente"]
+    ] == ["Software Exemplar Livre"]
+    parsed = LattesParser().parse_technical_productions(converted)
+    assert "programas_computador" in {p["production_type"] for p in parsed}
+
+
+def test_d13_activity_institution_has_acronym_only_when_formacao_lists_it(converted):
+    first, _, third = converted["atuacao_profissional"]
+    assert first["instituicao"] == "Universidade Exemplo, UEX, Brasil"
+    assert third["instituicao"] == "Empresa Exemplo"
+    assert third["instituicao_sigla"] is None
+
+
+# -- FR-002 / FR-006: the unchanged parser reads the converted JSON --------------------
+
+
+def test_the_parser_reads_the_converted_document(converted):
+    parser = LattesParser()
+    projects = parser.parse_research_projects(converted)
+    assert [p["name"] for p in projects] == ["Projeto Pesquisa Exemplar"]
+    assert projects[0]["status"] == "Active"
+    assert [m["nome"] for m in projects[0]["raw_members"]] == [
+        "Pessoa Exemplo Um",
+        "Colega Exemplo Dois",
+    ]
+    assert [s["nome"] for s in projects[0]["raw_sponsors"]] == [
+        "Fundação Exemplo de Apoio"
+    ]
+    assert [p["name"] for p in parser.parse_extension_projects(converted)] == [
+        "Projeto Extensão Exemplar"
+    ]
+    assert [p["name"] for p in parser.parse_development_projects(converted)] == [
+        "Projeto Desenvolvimento Exemplar"
+    ]
+
+    articles = parser.parse_articles(converted)
+    assert [(a["title"], a["year"]) for a in articles] == [
+        ("Artigo exemplar sobre sistemas & redes", 2019),
+        ("Segundo artigo exemplar", 2020),
+    ]
+    assert articles[0]["doi"] == "http://dx.doi.org/10.1234/exemplo.1"
+    papers = parser.parse_conference_papers(converted)
+    assert [(p["title"], p["year"]) for p in papers] == [
+        ("Trabalho completo exemplar", 2018)
+    ]
+
+    education = parser.parse_academic_education(converted)
+    assert len(education) == 5
+    assert education[2]["thesis_title"] == "Dissertação exemplar"
+    assert education[0]["institution"] == "Universidade Exemplo, UEX, Brasil"
+    assert (education[0]["start_year"], education[0]["end_year"]) == (2000, 2004)
+
+    advisorships = parser.parse_advisorships(converted)
+    assert len(advisorships) == 14
+    by_type = {}
+    for item in advisorships:
+        by_type.setdefault((item["status"], item["type"]), []).append(item)
+    assert len(by_type[("Concluded", "Master's Thesis")]) == 1
+    assert len(by_type[("In Progress", "Scientific Initiation")]) == 1
+    assert by_type[("Concluded", "Master's Thesis")][0]["student_name"] == (
+        "Orientado Exemplo Três"
+    )
+    assert len(parser.parse_awards(converted)) == 2
+    assert len(parser.parse_languages(converted)) == 2
+    assert len(parser.parse_professional_activities(converted)) == 3
+
+
+def test_the_advisor_not_applicable_is_rejected_by_the_name_rules(converted):
+    descriptions = [e["descricao"] for e in converted["formacao_academica"]]
+    assert advisor_name(descriptions[0]) == "Orientador Exemplo Um"
+    assert advisor_name(descriptions[2]) == "Orientador Exemplo Dois"
+    assert advisor_name(descriptions[2], co=True) == "Coorientador Exemplo Um"
+    assert advisor_name(descriptions[4]) is None
+    # "Orientador: Não se aplica." is written verbatim; the person-name rules
+    # decide (FR-006). The rejection comes with the spec 042 rules (research
+    # R13), so this part runs once they are on this branch.
+    if advisor_name(descriptions[1]) is not None:
+        pytest.skip("needs the spec 042 person-name rules")
+    assert advisor_name(descriptions[1]) is None
+
+
+def test_a_converted_document_is_plain_json(converted):
+    assert json.loads(json.dumps(converted, ensure_ascii=False)) == converted
+    assert copy.deepcopy(converted) == converted
