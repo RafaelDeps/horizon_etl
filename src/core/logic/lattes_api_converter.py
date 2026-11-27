@@ -401,7 +401,55 @@ def _professional_activities(
                     "tipo": "Atuação profissional",
                 }
             )
+        for dated in _dated_activities(activity):
+            items.append(
+                {
+                    "instituicao": label,
+                    "instituicao_nome": name or None,
+                    "instituicao_sigla": acronym or None,
+                    "instituicao_pais": country or None,
+                    **dated,
+                    "vinculo": None,
+                    "enquadramento": None,
+                    "regime": None,
+                    "cargo_funcao": None,
+                    "tipo": "Atuação profissional",
+                }
+            )
     return items
+
+
+def _month_year(month: str, year: str) -> str:
+    return f"{month.zfill(2)}/{year}" if month and year else year
+
+
+def _dated_activities(activity: ET.Element) -> List[Dict[str, Any]]:
+    """D15: one row per dated activity of an institution (teaching,
+    administration, councils, research, internships...), with no bond, as
+    scriptLattes exported them. Project participations are left out: they
+    were never rows, and their projects are read from the same section."""
+    out = []
+    for group in activity:
+        if not (
+            group.tag.startswith("ATIVIDADES-DE-")
+            or group.tag == "OUTRAS-ATIVIDADES-TECNICO-CIENTIFICA"
+        ):
+            continue
+        for item in group:
+            if item.tag == "PARTICIPACAO-EM-PROJETO":
+                continue
+            start_year = _attr(item, "ANO-INICIO")
+            end_year = _attr(item, "ANO-FIM")
+            start = _month_year(_attr(item, "MES-INICIO"), start_year)
+            end = _month_year(_attr(item, "MES-FIM"), end_year) or "Atual"
+            out.append(
+                {
+                    "periodo": f"{start} - {end}" if start else None,
+                    "ano_inicio": start_year or None,
+                    "ano_fim": end_year or "Atual",
+                }
+            )
+    return out
 
 
 def _projects(atuacoes: Optional[ET.Element]) -> Dict[str, List[Dict[str, Any]]]:

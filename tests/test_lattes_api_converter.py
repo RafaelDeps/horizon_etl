@@ -453,3 +453,57 @@ def test_productions_without_any_year_are_left_out():
     )
     technical = convert_bundle(bundle)["producao_tecnica"]
     assert [s["titulo"] for s in technical["softwares_sem_patente"]] == ["Com Ano"]
+
+
+def test_dated_activities_become_activity_rows_without_bond():
+    """scriptLattes exported one professional-activity row per dated activity
+    (teaching, administration, councils...) besides the bonds; project
+    participations were not rows (they are projects). Spec 043 review."""
+    bundle = make_bundle()
+    bundle.sections["atuacoes"] = (
+        "<ATUACOES-PROFISSIONAIS>"
+        '<ATUACAO-PROFISSIONAL CODIGO-INSTITUICAO="000009" '
+        'NOME-INSTITUICAO="Instituto Exemplo">'
+        '<VINCULOS ANO-INICIO="2010" ANO-FIM="" TIPO-DE-VINCULO="LIVRE" '
+        'OUTRO-VINCULO-INFORMADO="Professor"/>'
+        "<ATIVIDADES-DE-ENSINO>"
+        '<ENSINO MES-INICIO="3" ANO-INICIO="2011" MES-FIM="12" ANO-FIM="2014" '
+        'TIPO-ENSINO="GRADUACAO"/>'
+        '<ENSINO MES-INICIO="3" ANO-INICIO="2011" MES-FIM="12" ANO-FIM="2014" '
+        'TIPO-ENSINO="POS_GRADUACAO"/>'
+        "</ATIVIDADES-DE-ENSINO>"
+        "<ATIVIDADES-DE-DIRECAO-E-ADMINISTRACAO>"
+        '<DIRECAO-E-ADMINISTRACAO MES-INICIO="" ANO-INICIO="2016" MES-FIM="" '
+        'ANO-FIM="" CARGO-OU-FUNCAO="Coordenação"/>'
+        "</ATIVIDADES-DE-DIRECAO-E-ADMINISTRACAO>"
+        "<ATIVIDADES-DE-PARTICIPACAO-EM-PROJETO>"
+        '<PARTICIPACAO-EM-PROJETO MES-INICIO="1" ANO-INICIO="2012" MES-FIM="" '
+        'ANO-FIM=""/>'
+        "</ATIVIDADES-DE-PARTICIPACAO-EM-PROJETO>"
+        "<OUTRAS-ATIVIDADES-TECNICO-CIENTIFICA>"
+        '<OUTRA-ATIVIDADE-TECNICO-CIENTIFICA MES-INICIO="8" ANO-INICIO="2019" '
+        'MES-FIM="7" ANO-FIM="2020"/>'
+        "</OUTRAS-ATIVIDADES-TECNICO-CIENTIFICA>"
+        "</ATUACAO-PROFISSIONAL>"
+        "</ATUACOES-PROFISSIONAIS>"
+    )
+    rows = convert_bundle(bundle)["atuacao_profissional"]
+    assert [
+        (r["periodo"], r["ano_inicio"], r["ano_fim"], r["vinculo"]) for r in rows
+    ] == [
+        ("2010 - Atual", "2010", "Atual", "Professor"),
+        ("03/2011 - 12/2014", "2011", "2014", None),
+        ("03/2011 - 12/2014", "2011", "2014", None),
+        ("2016 - Atual", "2016", "Atual", None),
+        ("08/2019 - 07/2020", "2019", "2020", None),
+    ]
+    activity = rows[1]
+    assert activity["instituicao_nome"] == "Instituto Exemplo"
+    assert activity["enquadramento"] is None and activity["regime"] is None
+    assert activity["cargo_funcao"] is None
+    assert activity["tipo"] == "Atuação profissional"
+    # The parser returns the two identical teaching rows once.
+    parsed = LattesParser().parse_professional_activities(
+        {"atuacao_profissional": rows}
+    )
+    assert len(parsed) == 4

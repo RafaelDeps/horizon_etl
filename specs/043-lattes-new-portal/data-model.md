@@ -123,7 +123,20 @@ project appears under several numbers.
 
 ### 2.4 `atuacao_profissional[]` (section `atuacoes`)
 
-One item per `VINCULOS` of each `ATUACAO-PROFISSIONAL`.
+One item per `VINCULOS` of each `ATUACAO-PROFISSIONAL` (the table below), then
+one item per dated activity of that institution (D15): every child of an
+`ATIVIDADES-DE-*` or `OUTRAS-ATIVIDADES-TECNICO-CIENTIFICA` group except
+`PARTICIPACAO-EM-PROJETO` (`ENSINO`, `DIRECAO-E-ADMINISTRACAO`,
+`CONSELHO-COMISSAO-E-CONSULTORIA`, `PESQUISA-E-DESENVOLVIMENTO`, `ESTAGIO`,
+`SERVICO-TECNICO-ESPECIALIZADO`, `EXTENSAO-UNIVERSITARIA`,
+`TREINAMENTO-MINISTRADO`, `OUTRA-ATIVIDADE-TECNICO-CIENTIFICA`). An activity
+item has the same institution keys, `periodo` = `"{MM/YYYY or YYYY} - {MM/YYYY,
+YYYY or 'Atual'}"` from `MES-INICIO`/`ANO-INICIO`/`MES-FIM`/`ANO-FIM`,
+`ano_inicio`, `ano_fim` (`"Atual"` when empty), and `None` for `vinculo`,
+`enquadramento`, `regime` and `cargo_funcao`. Identical items (two courses in
+one period) are returned once by the parser, as scriptLattes did.
+
+Bond items:
 
 | Key | Rule |
 |-----|------|
