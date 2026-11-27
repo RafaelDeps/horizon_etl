@@ -221,13 +221,22 @@ class LattesParser:
         """
         items = data.get("premios_titulos") or []
         parsed = []
+        # A CV may list one award twice; the ingest only dedupes against rows
+        # already in the database, so repeats inside one CV are dropped here.
+        # The same award in another year is a separate award and is kept.
+        seen = set()
         for item in items:
             if not isinstance(item, dict):
                 continue
             title = (item.get("descricao") or item.get("titulo") or "").strip()
             if not title:
                 continue
-            parsed.append({"title": title[:255], "year": self._to_int(item.get("ano"))})
+            award = {"title": title[:255], "year": self._to_int(item.get("ano"))}
+            key = (award["title"], award["year"])
+            if key in seen:
+                continue
+            seen.add(key)
+            parsed.append(award)
         return parsed
 
     def parse_languages(self, data: Dict) -> List[Dict[str, Any]]:

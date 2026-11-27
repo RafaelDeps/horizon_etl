@@ -467,3 +467,20 @@ def test_article_and_conference_titles_and_years(parser):
 def test_technical_production_titles_get_their_dash(parser):
     data = {"producao_tecnica": {"outras": [{"titulo": LOST, "ano": "2018"}]}}
     assert parser.parse_technical_productions(data)[0]["title"] == FIXED
+
+
+def test_parse_awards_drops_an_award_listed_twice_with_the_same_year(parser):
+    """Some CVs list the same award twice. The ingest dedupes on
+    (researcher, title, year) against the database only, so both copies of
+    one CV were written. The same award in another year is kept."""
+    data = {
+        "premios_titulos": [
+            {"ano": "2014", "descricao": "Professor homenageado, Exemplo."},
+            {"ano": "2014", "descricao": "Professor homenageado, Exemplo. "},
+            {"ano": "2015", "descricao": "Professor homenageado, Exemplo."},
+        ]
+    }
+    assert parser.parse_awards(data) == [
+        {"title": "Professor homenageado, Exemplo.", "year": 2014},
+        {"title": "Professor homenageado, Exemplo.", "year": 2015},
+    ]
