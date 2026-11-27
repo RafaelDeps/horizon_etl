@@ -410,3 +410,46 @@ def test_projects_are_deduplicated_by_name_and_start_year_not_by_sequence():
     data = convert_bundle(bundle)
     assert [p["nome"] for p in data["projetos_pesquisa"]] == ["Projeto Alfa"]
     assert [p["nome"] for p in data["projetos_extensao"]] == ["Projeto Beta"]
+
+
+def _producoes(inner: str) -> str:
+    return f"<PRODUCOES><PRODUCAO-TECNICA>{inner}</PRODUCAO-TECNICA></PRODUCOES>"
+
+
+def test_patent_year_comes_from_ano_desenvolvimento():
+    """Real patents carry their year only in ANO-DESENVOLVIMENTO; without it
+    the item reached the database with no year and the whole curriculum was
+    rolled back (spec 043 review)."""
+    bundle = make_bundle()
+    bundle.sections["producoes"] = _producoes(
+        '<PATENTE><DADOS-BASICOS-DA-PATENTE TITULO="Patente Exemplo" '
+        'ANO-DESENVOLVIMENTO="2019"/></PATENTE>'
+    )
+    patents = convert_bundle(bundle)["patentes_registros"]["patentes"]
+    assert [(p["titulo"], p["ano"]) for p in patents] == [("Patente Exemplo", "2019")]
+
+
+def test_year_falls_back_to_other_ano_attributes():
+    import xml.etree.ElementTree as ET
+
+    from src.core.logic.lattes_api_converter import _title_and_year
+
+    cultivar = ET.fromstring(
+        '<DADOS-BASICOS-DA-CULTIVAR DENOMINACAO="Cultivar Exemplo" '
+        'ANO-SOLICITACAO="2021"/>'
+    )
+    assert _title_and_year(cultivar)[1] == "2021"
+    plain = ET.fromstring('<DADOS-BASICOS-DO-SOFTWARE TITULO="S" ANO="2020"/>')
+    assert _title_and_year(plain)[1] == "2020"
+
+
+def test_productions_without_any_year_are_left_out():
+    """The database requires a year on articles and productions; one undated
+    item must not roll back the whole curriculum."""
+    bundle = make_bundle()
+    bundle.sections["producoes"] = _producoes(
+        '<SOFTWARE><DADOS-BASICOS-DO-SOFTWARE TITULO="Sem Ano" ANO=""/></SOFTWARE>'
+        '<SOFTWARE><DADOS-BASICOS-DO-SOFTWARE TITULO="Com Ano" ANO="2020"/></SOFTWARE>'
+    )
+    technical = convert_bundle(bundle)["producao_tecnica"]
+    assert [s["titulo"] for s in technical["softwares_sem_patente"]] == ["Com Ano"]

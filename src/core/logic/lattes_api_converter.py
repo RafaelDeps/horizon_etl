@@ -575,12 +575,22 @@ def _title_and_year(basic: Optional[ET.Element]) -> Tuple[str, str]:
                 break
     year = _attr(basic, "ANO")
     if not year:
-        for name in basic.attrib:
-            if name.startswith("ANO-DO-"):
-                year = _text(basic.get(name))
-                if year:
-                    break
+        # ANO-DO-TRABALHO, ANO-DO-ARTIGO...; patents, trademarks and designs
+        # use ANO-DESENVOLVIMENTO and cultivars ANO-SOLICITACAO.
+        for prefix in ("ANO-DO-", "ANO-"):
+            for name in basic.attrib:
+                if name.startswith(prefix):
+                    year = _text(basic.get(name))
+                    if year:
+                        return title, year
     return title, year
+
+
+def _dated(items: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """The database needs a year on articles and productions, and one undated
+    item would roll back the whole curriculum (spec 021), so such items are
+    left out (research D14)."""
+    return [item for item in items if _text(item.get("ano"))]
 
 
 def _deep_attr(element: ET.Element, name: str) -> str:
@@ -854,10 +864,12 @@ def convert_bundle(bundle: LattesBundle) -> Dict[str, Any]:
     info = _institution_info(formacao)
 
     projects = _projects(atuacoes)
-    articles = _articles(producoes)
-    papers = _conference_papers(producoes)
-    books = _books(producoes)
-    chapters = _chapters(producoes)
+    articles = _dated(_articles(producoes))
+    papers = _dated(_conference_papers(producoes))
+    books = _dated(_books(producoes))
+    chapters = _dated(_chapters(producoes))
+    technical = {k: _dated(v) for k, v in _technical_production(producoes).items()}
+    patents = {k: _dated(v) for k, v in _patents(producoes).items()}
     advisorships = _advisorships(_root(sections.get("orientacoes", "")))
     counted = ("pos_doutorado", "doutorado", "mestrado", "iniciacao_cientifica")
 
@@ -877,8 +889,8 @@ def convert_bundle(bundle: LattesBundle) -> Dict[str, Any]:
             "livros_publicados": books,
             "capitulos_livros": chapters,
         },
-        "producao_tecnica": _technical_production(producoes),
-        "patentes_registros": _patents(producoes),
+        "producao_tecnica": technical,
+        "patentes_registros": patents,
         "orientacoes": advisorships,
         "premios_titulos": _awards(_root(sections.get("premios-titulos", ""))),
         "idiomas": _languages(_root(sections.get("idiomas", ""))),
