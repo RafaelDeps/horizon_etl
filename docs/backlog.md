@@ -758,3 +758,12 @@ these differences remain, none of them in a field the merge decides:
   possible heuristics (length, connectors) can reject real names. Status: Open.
 - **TD-063 — "Curso sem orientador" stored as a person**: person 11985. It is
   not an exact no-advisor value, so `is_no_advisor` keeps it. Status: Open.
+
+## Follow-ups — origin: `specs/044-lattes-followups` (2026-11-30)
+
+- **TD-064 — Grants of other agencies missing from the docentes report**:
+  FAPES/CNPq and FUNDECT/CNPq grants are not in `estrutura.cvdoc.BOLSA`, so
+  they stay missing from the report; free text is not parsed. Status: Open.
+- **TD-065 — Near-duplicate productions stay separate**: productions that
+  differ beyond accents, case, punctuation and spacing in the title are not
+  merged (FR-013). Status: Open.
