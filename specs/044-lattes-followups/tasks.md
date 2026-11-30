@@ -105,8 +105,8 @@ No task is marked [P]: the order is the dependency order.
 
 ## Phase 7: Polish and final checks
 
-- [ ] T019 Run CI lint on the changed `.py` files only (list them with `git diff --name-only main -- '*.py'`), using the venv tools: `/home/henriq/Projects/gith/horizon_etl/.venv/bin/black --check <files>` (24.10.0), `/home/henriq/Projects/gith/horizon_etl/.venv/bin/isort --check-only --profile black <files>` (5.13.2; use the profile that `make format-check` uses), and `/home/henriq/Projects/gith/horizon_etl/.venv/bin/flake8 --select=E9,F63,F7,F82 <files>`. Fix and re-run until clean.
-- [ ] T020 Run the full test suite: `/home/henriq/Projects/gith/horizon_etl/.venv/bin/python -m pytest -q`. All green. Fix any regression before finishing.
+- [X] T019 Run CI lint on the changed `.py` files only (list them with `git diff --name-only main -- '*.py'`), using the venv tools: `/home/henriq/Projects/gith/horizon_etl/.venv/bin/black --check <files>` (24.10.0), `/home/henriq/Projects/gith/horizon_etl/.venv/bin/isort --check-only --profile black <files>` (5.13.2; use the profile that `make format-check` uses), and `/home/henriq/Projects/gith/horizon_etl/.venv/bin/flake8 --select=E9,F63,F7,F82 <files>`. Fix and re-run until clean.
+- [X] T020 Run the full test suite: `/home/henriq/Projects/gith/horizon_etl/.venv/bin/python -m pytest -q`. All green. Fix any regression before finishing.
 
 ---
 
