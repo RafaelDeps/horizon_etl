@@ -507,3 +507,33 @@ def test_dated_activities_become_activity_rows_without_bond():
         {"atuacao_profissional": rows}
     )
     assert len(parsed) == 4
+
+
+def test_reviewer_and_editorial_roles_are_not_professional_activities():
+    """The API stores journal reviewing, editorial boards, advisory committees
+    and funding reviews as a free-text bond at the journal or agency. The
+    Lattes page lists them in their own sections, and scriptLattes never made
+    them professional activities (spec 043 review, D16). Other free-text bonds,
+    even close ones typed by hand, stay."""
+    bond = (
+        '<ATUACAO-PROFISSIONAL NOME-INSTITUICAO="{inst}">'
+        '<VINCULOS ANO-INICIO="2018" ANO-FIM="" TIPO-DE-VINCULO="LIVRE" '
+        'OUTRO-VINCULO-INFORMADO="{text}"/></ATUACAO-PROFISSIONAL>'
+    )
+    bundle = make_bundle()
+    bundle.sections["atuacoes"] = (
+        "<ATUACOES-PROFISSIONAIS>"
+        + bond.format(inst="Revista Exemplo", text="Revisor de periódico")
+        + bond.format(inst="Revista Exemplo B", text="revisor  de Periódico")
+        + bond.format(inst="Agência Exemplo", text="Revisor de projeto de fomento")
+        + bond.format(inst="Agência Exemplo B", text="Membro de comitê assessor")
+        + bond.format(inst="Revista Exemplo C", text="Membro de corpo editorial")
+        + bond.format(inst="Instituto Exemplo", text="Professor")
+        + bond.format(inst="Agência Exemplo C", text="Consultor Ad Hoc")
+        + "</ATUACOES-PROFISSIONAIS>"
+    )
+    rows = convert_bundle(bundle)["atuacao_profissional"]
+    assert [(r["instituicao_nome"], r["vinculo"]) for r in rows] == [
+        ("Instituto Exemplo", "Professor"),
+        ("Agência Exemplo C", "Consultor Ad Hoc"),
+    ]

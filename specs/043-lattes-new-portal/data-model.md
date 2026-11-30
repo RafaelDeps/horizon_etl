@@ -136,6 +136,12 @@ YYYY or 'Atual'}"` from `MES-INICIO`/`ANO-INICIO`/`MES-FIM`/`ANO-FIM`,
 `enquadramento`, `regime` and `cargo_funcao`. Identical items (two courses in
 one period) are returned once by the parser, as scriptLattes did.
 
+A bond whose `OUTRO-VINCULO-INFORMADO` is one of the four labels the Lattes
+form writes for reviewing and editorial roles (`Revisor de periódico`,
+`Revisor de projeto de fomento`, `Membro de comitê assessor`, `Membro de corpo
+editorial`; whitespace collapsed, case ignored) is not an item (D16). Other
+free-text bonds stay.
+
 Bond items:
 
 | Key | Rule |

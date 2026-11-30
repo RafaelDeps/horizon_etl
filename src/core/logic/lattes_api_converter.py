@@ -133,6 +133,19 @@ _BOND_LABELS = {
     "PROFESSOR_VISITANTE": "Professor Visitante",
 }
 
+# D16: the labels the Lattes form writes for reviewing and editorial roles.
+# The API keeps them as a free-text bond at the journal or agency; the Lattes
+# page lists them in their own sections, and they never were professional
+# activities. Compared with whitespace collapsed and case ignored.
+_NOT_A_BOND = frozenset(
+    {
+        "revisor de periódico",
+        "revisor de projeto de fomento",
+        "membro de comitê assessor",
+        "membro de corpo editorial",
+    }
+)
+
 _PROJECT_NATURES = {
     "PESQUISA": ("projetos_pesquisa", "Projeto de pesquisa"),
     "EXTENSAO": ("projetos_extensao", "Projeto de extensão"),
@@ -371,6 +384,9 @@ def _professional_activities(
             name, _attr(activity, "CODIGO-INSTITUICAO"), info
         )
         for bond in activity.findall("VINCULOS"):
+            free_text = " ".join(_attr(bond, "OUTRO-VINCULO-INFORMADO").split())
+            if free_text.casefold() in _NOT_A_BOND:
+                continue
             start = _attr(bond, "ANO-INICIO")
             end = _attr(bond, "ANO-FIM") or "Atual"
             items.append(
