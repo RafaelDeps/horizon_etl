@@ -139,16 +139,29 @@ def test_a_database_written_before_spec_043_needs_a_reset(tmp_path):
     con.execute("UPDATE horizon_meta SET value = '8' WHERE key = 'rule_version'")
     con.commit()
     con.close()
-    assert HORIZON_RULE_VERSION == 9
+    assert HORIZON_RULE_VERSION == 10
     assert rule_version_requires_reset(str(db)) is True
 
 
-def test_a_database_written_under_version_9_needs_no_reset(tmp_path):
+def test_a_database_written_before_spec_044_needs_a_reset(tmp_path):
+    # Spec 044: technical and patent productions are matched by the normalized
+    # title, year and type, so copies stored apart are merged by one rebuild.
     db = tmp_path / "v9.db"
     _build(db, order_seed=1)
     _assign(db)
     con = sqlite3.connect(db)
     con.execute("UPDATE horizon_meta SET value = '9' WHERE key = 'rule_version'")
+    con.commit()
+    con.close()
+    assert rule_version_requires_reset(str(db)) is True
+
+
+def test_a_database_written_under_version_10_needs_no_reset(tmp_path):
+    db = tmp_path / "v10.db"
+    _build(db, order_seed=1)
+    _assign(db)
+    con = sqlite3.connect(db)
+    con.execute("UPDATE horizon_meta SET value = '10' WHERE key = 'rule_version'")
     con.commit()
     con.close()
     assert rule_version_requires_reset(str(db)) is False
@@ -181,7 +194,7 @@ def test_a_version_8_database_is_rebuilt_once_and_not_again(
     finds the recorded version and leaves the database alone."""
     import src.flows.maintenance.horizon_ids as horizon_ids
 
-    assert HORIZON_RULE_VERSION == 9
+    assert HORIZON_RULE_VERSION == 10
     real_guard = _no_rule_version_reset
     db = tmp_path / "v8.db"
     _build(db, order_seed=1)
@@ -208,3 +221,59 @@ def test_a_version_8_database_is_rebuilt_once_and_not_again(
     real_guard()
     real_guard()
     assert resets == [f"sqlite:///{db}"]
+
+
+def test_a_version_9_database_is_rebuilt_once_and_not_again(
+    tmp_path, monkeypatch, _no_rule_version_reset
+):
+    """SC-005 (spec 044): the first weekly after the bump rebuilds, the second
+    finds the recorded version and leaves the database alone."""
+    import src.flows.maintenance.horizon_ids as horizon_ids
+
+    real_guard = _no_rule_version_reset
+    db = tmp_path / "v9.db"
+    _build(db, order_seed=1)
+    _assign(db)
+    con = sqlite3.connect(db)
+    con.execute("UPDATE horizon_meta SET value = '9' WHERE key = 'rule_version'")
+    con.commit()
+    con.close()
+    monkeypatch.setenv("DATABASE_URL", f"sqlite:///{db}")
+    resets = []
+
+    def fake_reset(url):
+        resets.append(url)
+        con = sqlite3.connect(db)
+        con.execute(
+            "UPDATE horizon_meta SET value = ? WHERE key = 'rule_version'",
+            (str(HORIZON_RULE_VERSION),),
+        )
+        con.commit()
+        con.close()
+
+    monkeypatch.setattr(horizon_ids, "reset_database", fake_reset)
+
+    real_guard()
+    real_guard()
+    assert resets == [f"sqlite:///{db}"]
+
+
+def test_production_ids_ignore_case_accents_and_punctuation():
+    """Spec 044 (FR-009): titles equal after normalize_text, with the same year
+    and type, get the same production id and natural key."""
+    from src.core.logic.horizon_identity import research_production_decision
+
+    def decision(title, year="2020", type_name="Software"):
+        return research_production_decision(
+            {"id": 1, "title": title, "year": year, "type_name": type_name}
+        )
+
+    a = decision("Sistema Exemplo: Versão 2")
+    b = decision("SISTEMA EXEMPLO - VERSAO 2.")
+    assert a.horizon_id == b.horizon_id
+    assert a.natural_key == b.natural_key
+    assert decision("Sistema Exemplo: Versão 2", year="2021").horizon_id != a.horizon_id
+    assert (
+        decision("Sistema Exemplo: Versão 2", type_name="Patente").horizon_id
+        != a.horizon_id
+    )
