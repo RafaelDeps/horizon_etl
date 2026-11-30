@@ -9,7 +9,11 @@ import json
 import pytest
 
 from src.adapters.sources.lattes_parser import LattesParser
-from src.core.logic.lattes_api_converter import _text, convert_bundle
+from src.core.logic.lattes_api_converter import (
+    _productivity_grant,
+    _text,
+    convert_bundle,
+)
 from src.core.logic.person_name_rules import advisor_name
 from tests.lattes_api_fakes import FIXTURE_ID, FIXTURES, make_bundle
 
@@ -254,7 +258,6 @@ def test_d7_descriptions_hold_only_the_read_parts(converted):
 def test_d8_header_fields_are_empty(converted):
     info = converted["informacoes_pessoais"]
     for key in (
-        "bolsa_produtividade",
         "sexo",
         "rotulo",
         "periodo",
@@ -537,3 +540,71 @@ def test_reviewer_and_editorial_roles_are_not_professional_activities():
         ("Instituto Exemplo", "Professor"),
         ("Agência Exemplo C", "Consultor Ad Hoc"),
     ]
+
+
+# -- spec 044 (D17): productivity grant --------------------------------------
+
+_PQ_STD = "Produtividade em Pesquisa"
+_DT_STD = "Produtividade Desen. Tec. e Extensão Inovadora"
+
+
+def _bolsa(code, desc, cat):
+    return {"codModalidade": code, "dscModalidade": desc, "codCategoria": cat}
+
+
+@pytest.mark.parametrize(
+    "bolsa, expected",
+    [
+        (
+            _bolsa("PQ", _PQ_STD, "C"),
+            "Bolsista de Produtividade em Pesquisa do CNPq - Nível C",
+        ),
+        (_bolsa("DT", _DT_STD, "2"), f"Bolsista de {_DT_STD} do CNPq - Nível 2"),
+        (_bolsa("PQ", "", ""), "Bolsista de Produtividade em Pesquisa do CNPq"),
+        (
+            _bolsa("DT", f" {_DT_STD} ", "1D"),
+            f"Bolsista de {_DT_STD} do CNPq - Nível 1D",
+        ),
+        (
+            _bolsa("XX", "Produtividade Exemplo", ""),
+            "Bolsista de Produtividade Exemplo do CNPq",
+        ),
+        (_bolsa("ATP", "Apoio Técnico em Extensão no País ", ""), ""),
+        (_bolsa("", "", ""), ""),
+        ({}, ""),
+        (None, ""),
+        ("PQ", ""),
+        (
+            [
+                _bolsa("ATP", "Apoio Técnico em Extensão no País ", ""),
+                "lixo",
+                _bolsa("PQ", _PQ_STD, "C"),
+            ],
+            "Bolsista de Produtividade em Pesquisa do CNPq - Nível C",
+        ),
+    ],
+)
+def test_d17_productivity_grant(bolsa, expected):
+    assert _productivity_grant({"BOLSA": bolsa}) == expected
+
+
+def test_d17_a_curriculum_without_the_block_has_no_grant():
+    assert _productivity_grant({}) == ""
+
+
+def test_d17_the_fixture_has_no_grant(converted):
+    assert converted["informacoes_pessoais"]["bolsa_produtividade"] == ""
+
+
+def test_d17_the_grant_reaches_the_personal_info():
+    bundle = make_bundle()
+    cvdoc = copy.deepcopy(bundle.estrutura["cvdoc"])
+    if isinstance(cvdoc, str):
+        cvdoc = json.loads(cvdoc)
+    cvdoc["BOLSA"] = _bolsa("PQ", _PQ_STD, "C")
+    bundle.estrutura["cvdoc"] = cvdoc
+    info = convert_bundle(bundle)["informacoes_pessoais"]
+    assert (
+        info["bolsa_produtividade"]
+        == "Bolsista de Produtividade em Pesquisa do CNPq - Nível C"
+    )
