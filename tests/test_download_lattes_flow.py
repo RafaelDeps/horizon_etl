@@ -15,11 +15,7 @@ from src.flows.lattes.download import (
     prefetch_lattes_cache,
     rotate_lattes_downloads,
 )
-from tests.lattes_api_fakes import (
-    MultiCvSession,
-    fake_downloader,
-    write_fake_bundle,
-)
+from tests.lattes_api_fakes import MultiCvSession, fake_downloader, write_fake_bundle
 
 ID_A = "1000000000000001"
 ID_B = "1000000000000002"

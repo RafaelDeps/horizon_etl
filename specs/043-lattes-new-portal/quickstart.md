@@ -45,8 +45,7 @@ full run, and record it in the PR.
 ## 4. Field-by-field verification against the old data (local only)
 
 ```bash
-.venv/bin/python -m src.scripts.compare_lattes_conversion \
-  --old <folder with old-format lattes_json files>   # extracted from a zip of before 2026-11-24
+make compare-lattes-conversion OLD=<folder with old-format lattes_json files>   # extracted from a zip of before 2026-11-24
 ```
 
 The script prints counts only, per area: equal, only in the old payload, only in

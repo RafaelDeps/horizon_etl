@@ -679,7 +679,9 @@ def build(s: dict, generated_at: str, faltam: list) -> str:
   {{KPIS}}{{ORIENT}}{{PROD}}{{PROJ}}{{AREAS}}{{TOP}}{{INOV}}{{CALLOUT}}
   <div class="foot"><span>Gerado em {generated_at} · fonte: currículos Lattes (data/lattes_json)</span>
   <span>{n} docentes{falta_note}</span></div>
-</div></body></html>""".replace("{CSS}", CSS)
+</div></body></html>""".replace(
+            "{CSS}", CSS
+        )
         .replace("{KPIS}", kpis)
         .replace("{ORIENT}", sec_orient)
         .replace("{PROD}", sec_prod)
