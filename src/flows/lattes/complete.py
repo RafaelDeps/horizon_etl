@@ -10,7 +10,7 @@ from src.notifications.telegram import telegram_flow_state_handlers
 def lattes_complete_flow():
     """
     Coordinates the full Lattes pipeline:
-    1. Downloads Lattes curricula (JSON) using scriptLattes.
+    1. Downloads Lattes curricula from the CNPq API and converts them to JSON.
     2. Ingests the downloaded JSON data into the database (Projects, Articles).
     3. Ingests Advisorships.
     """

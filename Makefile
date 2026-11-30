@@ -31,7 +31,7 @@ PREFECT_DB_SERVICE ?= database
 	prefect-server prefect-stop prefect-status \
 	pipeline pipeline-log weekly-flows full-refresh \
 	ingest-sigpesq extract-project-files \
-	ingest-lattes-download ingest-lattes-projects ingest-lattes-full \
+	ingest-lattes-download ingest-lattes-projects ingest-lattes-full compare-lattes-conversion \
 	sync-cnpq \
 	export-canonical parquet-archive export-knowledge-areas-mart export-initiatives-analytics-mart export-people-graph export-collaboration-graph export-researchers-collaboration-graph export-outside-ifes-collaboration-graph export-null-researchers-collaboration-graph export-students-collaboration-graph export-rg-membership-manifest \
 	anonymize-backfill anonymize-check \
@@ -178,8 +178,12 @@ ingest-sigpesq: prefect-server ## Ingest all SigPesq reports (groups, projects, 
 extract-project-files: prefect-server ## Baixa os PDFs dos projetos e extrai PJ_*.json via Mistral (sob demanda)
 	@$(FLOW_PYTHON) app.py extract_project_files "$(PROJECT_FILES_LIMIT)"
 
-ingest-lattes-download: prefect-server ## Download Lattes curricula via scriptLattes (EARLY_STOP / LATTES_STOP_AFTER / LATTES_RETRY_WORKERS / LATTES_RETRY_PAUSE_MIN)
+ingest-lattes-download: prefect-server ## Download Lattes curricula from the CNPq API (env HORIZON_LATTES_SAMPLE=N downloads only N for a measurement run; EARLY_STOP / LATTES_STOP_AFTER / LATTES_RETRY_WORKERS / LATTES_RETRY_PAUSE_MIN)
 	@$(PORTAL_STOP_ENV) $(FLOW_PYTHON) -m src.flows.lattes.download
+
+compare-lattes-conversion: ## Compare the API conversion in cache/lattes_api with old-format Lattes JSON in OLD=<folder>; prints counts only (spec 043, local)
+	@test -n "$(OLD)" || { echo "Usage: make compare-lattes-conversion OLD=<folder with old-format lattes_json files>"; exit 2; }
+	@$(PYTHON) -m src.scripts.compare_lattes_conversion --old "$(OLD)"
 
 ingest-lattes-projects: prefect-server ## Ingest Lattes projects, articles, and education
 	@$(FLOW_PYTHON) -m src.flows.lattes.projects

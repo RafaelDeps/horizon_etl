@@ -10,7 +10,7 @@ from src.notifications.telegram import telegram_flow_state_handlers
 def lattes_complete_flow():
     """
     Unified flow that:
-    1. Downloads Lattes XML/JSONs using scriptLattes
+    1. Downloads Lattes curricula from the CNPq API (converted to JSON)
     2. Ingests the projects (Research, Extension, Development) into the database
     """
     logger.info(">>> Starting Lattes Complete Pipeline")

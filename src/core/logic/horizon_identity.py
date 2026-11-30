@@ -38,7 +38,11 @@ from src.core.logic.initiative_identity import normalize_text
 # database written before is rebuilt once.
 # 8 (branch 042): honorific ordinals, "no advisor" texts and role labels are
 # no longer stored as people, so a database written before is rebuilt once.
-HORIZON_RULE_VERSION = 8
+# 9 (branch 043): Lattes CVs come from the new CNPq API instead of the
+# scriptLattes page scraping, so every content hash changes and some values
+# are corrected (spec 043 research R8); a database written before is rebuilt
+# once.
+HORIZON_RULE_VERSION = 9
 
 # Similarity (rapidfuzz token_sort_ratio, 0-100) at which two names or titles
 # are the same thing: PersonMatcher's fuzzy threshold, and the "key corrected"

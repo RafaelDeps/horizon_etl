@@ -113,9 +113,12 @@ data/raw/sigpesq/advisorships/2026/Relatorio_<data>.xlsx
 
 ## Fluxo Lattes
 
-O download de curriculos Lattes usa `scriptLattes`, que abre o navegador pelo
-Playwright (o mesmo Chromium usado pelo agente do SigPesq). Antes da execucao, o
-flow valida se o Chromium do Playwright esta instalado. Para instalar:
+O download de curriculos Lattes (spec 043) usa a API publica do CNPq
+(`busca-cv-lattes-api.cnpq.br`), por HTTP, sem navegador: 9 requisicoes por
+curriculo, guardadas em `cache/lattes_api/<id>` e convertidas em
+`data/lattes_json/*.json` (o mesmo formato de antes). O endereco pode ser trocado
+com `HORIZON_LATTES_API_BASE`. O Chromium do Playwright continua necessario so
+para o agente do SigPesq:
 
 ```bash
 .venv/bin/python -m playwright install chromium
@@ -127,11 +130,17 @@ Nao e preciso Selenium, `chromedriver` nem `CHROME_BINARY` (spec 039).
 
 O diretorio `data/lattes_json` e limpo de arquivos `.json` antes de cada novo
 download. Isso evita misturar JSONs antigos com a lista atual de pesquisadores.
-O cache bruto do `scriptLattes` em `cache/` nao e apagado pelo flow.
+O cache bruto em `cache/lattes_api/` nao e apagado pelo flow. As paginas HTML
+antigas `cache/<id>` (era `scriptLattes`) sao removidas, uma a uma, depois que o
+novo arquivo do mesmo curriculo foi guardado.
 
-Por padrao, o flow faz um prefetch paralelo controlado dos curriculos ausentes
-em `cache/` antes de chamar o `scriptLattes` para gerar os JSONs. O limite
-padrao e de 3 downloads simultaneos:
+Por padrao, o flow faz um download paralelo controlado dos curriculos ausentes
+(mais uma parte rotativa dos guardados) em `cache/lattes_api/` e depois converte
+os arquivos guardados em JSON. O limite padrao e de 3 downloads simultaneos.
+`HORIZON_LATTES_SAMPLE=N` (N ate 10) baixa so os N primeiros que precisam de
+download, para medir chamadas, bytes e segundos por curriculo. Se pelo menos um
+download foi tentado e nenhum deu certo, a fase termina com saida 1 (depois de
+converter as copias guardadas; continua nao critica na weekly):
 
 ```bash
 HORIZON_LATTES_DOWNLOAD_WORKERS=4 make ingest-lattes-download

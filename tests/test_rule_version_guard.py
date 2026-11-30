@@ -116,7 +116,8 @@ def test_a_database_written_before_spec_041_needs_a_reset(tmp_path):
 
 def test_a_database_written_under_version_7_needs_a_reset(tmp_path):
     # Spec 042: version 7 stored honorific ordinals, "no advisor" texts and
-    # role labels as people.
+    # role labels as people. Spec 043: it holds Lattes data read through
+    # scriptLattes.
     db = tmp_path / "v7.db"
     _build(db, order_seed=1)
     _assign(db)
@@ -124,15 +125,30 @@ def test_a_database_written_under_version_7_needs_a_reset(tmp_path):
     con.execute("UPDATE horizon_meta SET value = '7' WHERE key = 'rule_version'")
     con.commit()
     con.close()
+    assert HORIZON_RULE_VERSION >= 8
     assert rule_version_requires_reset(str(db)) is True
 
 
-def test_a_database_written_under_version_8_needs_no_reset(tmp_path):
+def test_a_database_written_before_spec_043_needs_a_reset(tmp_path):
+    # Spec 043: the Lattes curricula come from the new CNPq API, so every
+    # content hash changes and some values are corrected (research R8).
     db = tmp_path / "v8.db"
     _build(db, order_seed=1)
     _assign(db)
     con = sqlite3.connect(db)
     con.execute("UPDATE horizon_meta SET value = '8' WHERE key = 'rule_version'")
+    con.commit()
+    con.close()
+    assert HORIZON_RULE_VERSION == 9
+    assert rule_version_requires_reset(str(db)) is True
+
+
+def test_a_database_written_under_version_9_needs_no_reset(tmp_path):
+    db = tmp_path / "v9.db"
+    _build(db, order_seed=1)
+    _assign(db)
+    con = sqlite3.connect(db)
+    con.execute("UPDATE horizon_meta SET value = '9' WHERE key = 'rule_version'")
     con.commit()
     con.close()
     assert rule_version_requires_reset(str(db)) is False
@@ -154,5 +170,41 @@ def test_weekly_resets_once_before_the_phases(
     assert resets == [f"sqlite:///{db}"]
 
     _assign(db)  # now recorded with the code's version
+    real_guard()
+    assert resets == [f"sqlite:///{db}"]
+
+
+def test_a_version_8_database_is_rebuilt_once_and_not_again(
+    tmp_path, monkeypatch, _no_rule_version_reset
+):
+    """SC-005: after the spec 043 bump the first weekly rebuilds, the second
+    finds the recorded version and leaves the database alone."""
+    import src.flows.maintenance.horizon_ids as horizon_ids
+
+    assert HORIZON_RULE_VERSION == 9
+    real_guard = _no_rule_version_reset
+    db = tmp_path / "v8.db"
+    _build(db, order_seed=1)
+    _assign(db)
+    con = sqlite3.connect(db)
+    con.execute("UPDATE horizon_meta SET value = '8' WHERE key = 'rule_version'")
+    con.commit()
+    con.close()
+    monkeypatch.setenv("DATABASE_URL", f"sqlite:///{db}")
+    resets = []
+
+    def fake_reset(url):
+        resets.append(url)
+        con = sqlite3.connect(db)  # the rebuild records the code's version
+        con.execute(
+            "UPDATE horizon_meta SET value = ? WHERE key = 'rule_version'",
+            (str(HORIZON_RULE_VERSION),),
+        )
+        con.commit()
+        con.close()
+
+    monkeypatch.setattr(horizon_ids, "reset_database", fake_reset)
+
+    real_guard()
     real_guard()
     assert resets == [f"sqlite:///{db}"]

@@ -111,10 +111,10 @@ jobs:
           .venv/bin/python -m pip install --upgrade pip
           .venv/bin/pip install -r requirements.txt
 
-      # Spec 039: the only browser of the weekly. The Lattes download
-      # (scriptLattes) and the SigPesq agent both open it through Playwright;
-      # no apt/snap Chromium is installed, so a Snap Store outage cannot stop
-      # the run.
+      # Spec 039: the only browser of the weekly. The SigPesq agent opens it
+      # through Playwright (the Lattes download, spec 043, uses the CNPq API and
+      # needs no browser); no apt/snap Chromium is installed, so a Snap Store
+      # outage cannot stop the run.
       - name: Install Playwright Chromium
         run: .venv/bin/python -m playwright install --with-deps chromium
 

@@ -154,10 +154,14 @@ configuracoes locais como `lattes.config` continuam sendo artefatos de runtime.
 - O job cria sua propria `.venv` apenas para a execucao
 - `.venv` e arquivos `.env` nao sao publicados como artifact
 - A automacao instala Chromium do Playwright porque o `sigpesq-agent` depende dele
-- O download Lattes usa `scriptLattes`, que tambem abre esse Chromium do
-  Playwright; o workflow nao instala nenhum outro navegador (spec 039: o
-  Chromium via apt/snap foi removido porque nada o usava e uma queda da Snap
-  Store parava a weekly)
+- O download Lattes (spec 043) usa a API publica do CNPq por HTTP e nao abre
+  navegador; so o agente do SigPesq usa o Chromium do Playwright, e o workflow
+  nao instala nenhum outro navegador (spec 039: o Chromium via apt/snap foi
+  removido porque nada o usava e uma queda da Snap Store parava a weekly)
+- Os curriculos Lattes ficam em `cache/lattes_api/<id>` (um JSON por
+  curriculo), dentro do estado salvo entre execucoes. Se nenhum download der
+  certo, a fase `lattes_download` termina com saida 1 (falha nao critica: as
+  fases seguintes usam as copias guardadas e a weekly continua)
 - O prefetch paralelo do cache Lattes usa 3 workers por padrao; ajuste com
   `HORIZON_LATTES_DOWNLOAD_WORKERS` ou desative com `HORIZON_LATTES_PREFETCH=0`
 - O agendamento roda aos sabados, 06:00 UTC, pelo cron `0 6 * * 6`

@@ -169,3 +169,46 @@ def _no_real_document_phase(monkeypatch):
         if hasattr(module, "document_phases"):
             monkeypatch.setattr(module, "document_phases", memory_phases)
     yield
+
+
+_LOOPBACK_HOSTS = {"127.0.0.1", "::1", "localhost", "0.0.0.0", ""}
+
+
+def _is_loopback(host) -> bool:
+    return str(host).strip("[]").lower() in _LOOPBACK_HOSTS
+
+
+@pytest.fixture(autouse=True)
+def _block_real_http(request, monkeypatch):
+    """Spec 043 (FR-010, SC-004): unit tests never reach the network. Real
+    HTTP through ``requests`` and any socket connection to a non-loopback
+    host raise a clear error. Loopback stays open (the local Prefect server).
+    A test that needs the network says so with ``@pytest.mark.allow_network``."""
+    if request.node.get_closest_marker("allow_network"):
+        yield
+        return
+
+    import socket
+    from urllib.parse import urlparse
+
+    import requests.sessions
+
+    real_connect = socket.socket.connect
+    real_send = requests.sessions.Session.send
+
+    def guarded_connect(self, address, *args, **kwargs):
+        if isinstance(address, tuple) and address and not _is_loopback(address[0]):
+            raise RuntimeError(
+                f"Real network access is blocked in unit tests: {address[0]}"
+            )
+        return real_connect(self, address, *args, **kwargs)
+
+    def guarded_send(self, request_obj, **kwargs):
+        host = urlparse(request_obj.url).hostname
+        if not _is_loopback(host):
+            raise RuntimeError(f"Real HTTP is blocked in unit tests: {request_obj.url}")
+        return real_send(self, request_obj, **kwargs)
+
+    monkeypatch.setattr(socket.socket, "connect", guarded_connect)
+    monkeypatch.setattr(requests.sessions.Session, "send", guarded_send)
+    yield

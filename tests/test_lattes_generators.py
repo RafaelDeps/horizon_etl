@@ -1,20 +1,4 @@
-import os
-import pytest
-from src.core.logic.lattes_generators import LattesConfigGenerator, LattesListGenerator
-
-
-def test_lattes_config_generator(tmp_path):
-    output_dir = tmp_path / "output"
-    cache_dir = tmp_path / "cache"
-    config_path = tmp_path / "test.config"
-
-    gen = LattesConfigGenerator()
-    gen.generate(str(config_path), str(output_dir), cache_dir=str(cache_dir))
-
-    assert config_path.exists()
-    content = config_path.read_text()
-    assert f"global-diretorio_de_saida_json = {output_dir}" in content
-    assert f"global-diretorio_de_armazenamento_de_cvs = {cache_dir}" in content
+from src.core.logic.lattes_generators import LattesListGenerator
 
 
 def test_lattes_list_generator(tmp_path):
