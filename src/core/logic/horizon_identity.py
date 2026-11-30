@@ -36,7 +36,9 @@ from src.core.logic.initiative_identity import normalize_text
 # 7 (branch 041): advisors of academic degrees, students split on "/", project
 # members, Lattes titles and article years are read by new rules, so a
 # database written before is rebuilt once.
-HORIZON_RULE_VERSION = 7
+# 8 (branch 042): honorific ordinals, "no advisor" texts and role labels are
+# no longer stored as people, so a database written before is rebuilt once.
+HORIZON_RULE_VERSION = 8
 
 # Similarity (rapidfuzz token_sort_ratio, 0-100) at which two names or titles
 # are the same thing: PersonMatcher's fuzzy threshold, and the "key corrected"

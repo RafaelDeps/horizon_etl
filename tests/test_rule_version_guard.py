@@ -110,16 +110,29 @@ def test_a_database_written_before_spec_041_needs_a_reset(tmp_path):
     con.execute("UPDATE horizon_meta SET value = '6' WHERE key = 'rule_version'")
     con.commit()
     con.close()
-    assert HORIZON_RULE_VERSION == 7
+    assert HORIZON_RULE_VERSION >= 7
     assert rule_version_requires_reset(str(db)) is True
 
 
-def test_a_database_written_under_version_7_needs_no_reset(tmp_path):
+def test_a_database_written_under_version_7_needs_a_reset(tmp_path):
+    # Spec 042: version 7 stored honorific ordinals, "no advisor" texts and
+    # role labels as people.
     db = tmp_path / "v7.db"
     _build(db, order_seed=1)
     _assign(db)
     con = sqlite3.connect(db)
     con.execute("UPDATE horizon_meta SET value = '7' WHERE key = 'rule_version'")
+    con.commit()
+    con.close()
+    assert rule_version_requires_reset(str(db)) is True
+
+
+def test_a_database_written_under_version_8_needs_no_reset(tmp_path):
+    db = tmp_path / "v8.db"
+    _build(db, order_seed=1)
+    _assign(db)
+    con = sqlite3.connect(db)
+    con.execute("UPDATE horizon_meta SET value = '8' WHERE key = 'rule_version'")
     con.commit()
     con.close()
     assert rule_version_requires_reset(str(db)) is False
