@@ -8,6 +8,16 @@
 
 **Input**: User description: "Handoff docs/handoff-044-lattes-followups.md: fill the productivity grant again from the new Lattes portal data, and stop storing one research production several times."
 
+## Clarifications
+
+### Session 2026-11-30
+
+- Q: Must grants from the state agency (FAPES) appear in the report, and if the CNPq grant block lacks them, is it acceptable that they stay missing? → A: Acceptable; they stay missing and the gap is documented. In the 435 cached bundles of 2026-11-30, `estrutura.cvdoc.BOLSA` is present in 13 CVs only (keys `codModalidade`, `dscModalidade`, `codCategoria`; never a list), and none of its values names FAPES, FUNDECT or any other agency. The only other mention of FAPES near "produtividade" is free text in the professional-activities section of 1 CV, outside the roster. No structured source exists, so free text is not parsed.
+- Q: Keep the legacy grant text form "Bolsista de {modality description} do CNPq - Nível {category}", or drop "do CNPq"? → A: Keep the legacy form exactly, with the modality description trimmed. Three of the six grants in the committed June report (`data/exports/formandos/docentes_executivo.html`) are byte-for-byte this form, and `generate_docentes_executive.py` prints the value verbatim, so matching it keeps the report consistent. The BOLSA block is a CNPq block, so "do CNPq" is accurate.
+- Q: How is a grant with code `PQ` or `DT` but an empty modality description handled (2 cached CVs have `PQ` with empty description and empty category)? → A: It is a productivity grant; the description falls back to the standard one for the code ("Produtividade em Pesquisa" for `PQ`, "Produtividade Desen. Tec. e Extensão Inovadora" for `DT`), and the level is omitted because the category is empty, giving "Bolsista de Produtividade em Pesquisa do CNPq".
+- Q: Should the same-author near-duplicates that differ beyond case and punctuation also be merged? → A: No. Only `normalize_text` title (accents, case and punctuation removed, spaces collapsed) + year + type, as `_find_article` does for articles; no fuzzy, prefix or containment matching. Research productions carry no DOI, so the article DOI rule has no counterpart. Remaining near-duplicates stay as separate rows.
+- Q: Does the horizon id natural key for research productions already normalize titles, and how do the rule-version bump and aliasing apply? → A: Yes. `research_production_decision` builds `production:h:{hash12(title, year, type_name)}` and the natural key with `normalize_text` on each part, so it already agrees with FR-005 and needs no change. Today the copies share one hash and are told apart only by collision suffixes (`~xxxxxx`); after the merge the survivor takes the unsuffixed id. `HORIZON_RULE_VERSION` goes from 9 to 10 because ingestion changes which rows exist; the next weekly run resets the database once, and the reconciliation maps every old suffixed id (survivor's and losers') to the surviving id through the shared natural key, recording them as aliases.
+
 ## User Scenarios & Testing *(mandatory)*
 
 ### User Story 1 - Productivity grants show again in the docentes report (Priority: P1)
@@ -62,10 +72,12 @@ A maintainer relies on horizon ids to follow productions across runs. The identi
 ### Edge Cases
 
 - A CV with several grants: only a productivity grant fills the text; which one is used when several qualify is the first listed.
-- A grant with no category: the text omits the level rather than showing a placeholder.
+- A grant with no category: the text omits the level rather than showing a placeholder ("Bolsista de {modality description} do CNPq").
+- A `PQ` or `DT` grant with an empty modality description: the standard description for the code is used ("Produtividade em Pesquisa", "Produtividade Desen. Tec. e Extensão Inovadora").
+- A modality description with surrounding spaces (the cached `ATP` description ends with a space): it is trimmed before use.
 - Same title and year but different type, or same title and type but different year: not merged.
 - Titles that normalize to empty (blank or only punctuation): never merged.
-- The CNPq grant block may not list non-CNPq grants (for example a state-agency joint grant) that the old portal showed. [NEEDS CLARIFICATION: must grants from the state agency (FAPES) appear in the report, and if the CNPq grant block lacks them, is it acceptable that they stay missing?]
+- The CNPq grant block does not list non-CNPq grants that the old portal showed (for example "Produtividade em Pesquisa FAPES/CNPq" or "Desenvolvimento Tecnológico Industrial FUNDECT/CNPq"). These stay missing: no fetched structured section holds them, and free text is not parsed. The gap is a documented known limitation of the report.
 - Export fixtures and tests must contain only synthetic data.
 
 ## Requirements *(mandatory)*
@@ -73,7 +85,7 @@ A maintainer relies on horizon ids to follow productions across runs. The identi
 ### Functional Requirements
 
 - **FR-001**: The system MUST fill the personal-information productivity grant text from the grant block of the CV when the modality is a productivity grant (research, technological development and extension, or any modality description starting with "Produtividade").
-- **FR-002**: The grant text MUST follow the form "Bolsista de {modality description} do CNPq - Nível {category}" [NEEDS CLARIFICATION: keep exactly this legacy text form, or drop the "do CNPq" suffix to allow other agencies later?].
+- **FR-002**: The grant text MUST follow exactly the legacy form "Bolsista de {modality description} do CNPq - Nível {category}", with the description trimmed; when the category is empty the " - Nível {category}" part is omitted; when the description is empty the standard description for the code (`PQ`, `DT`) is used.
 - **FR-003**: The grant text MUST be empty for non-productivity grants and for CVs with an empty or missing grant block.
 - **FR-004**: The grant change MUST need no new download and no database rebuild.
 - **FR-005**: Productions MUST be treated as the same when the normalized title, the year and the type are equal, using the same normalization used for articles.
@@ -81,10 +93,11 @@ A maintainer relies on horizon ids to follow productions across runs. The identi
 - **FR-007**: Productions with a blank or empty-after-normalization title MUST never match.
 - **FR-008**: Productions differing in year or type MUST remain separate.
 - **FR-009**: The identity used to assign horizon ids for research productions MUST agree with FR-005, so merged copies cannot keep distinct ids.
-- **FR-010**: The rule version MUST be raised from 9 to 10 so the next weekly run rebuilds the database once and old ids become aliases of the surviving ids.
+- **FR-010**: The rule version MUST be raised from 9 to 10 so the next weekly run rebuilds the database once and old ids become aliases of the surviving ids. The research-production identity (`hash12` and natural key over `normalize_text` of title, year and type name) already satisfies FR-009 and is not changed; the old collision-suffixed ids of merged copies resolve to the survivor through the shared natural key.
 - **FR-011**: Specification 043 decisions about the grant field MUST be updated or superseded to record the new behavior.
 - **FR-012**: Tests MUST cover grant conversion (research, development, other modality, none), ingestion merge cases, and the rule-version guard, using only synthetic fixtures.
-- **FR-013**: Repeated productions by the same author with slightly different titles MUST be merged only when they match under FR-005; looser matching is out of scope. [NEEDS CLARIFICATION: should the same-author near-duplicates that differ beyond case and punctuation also be merged?]
+- **FR-013**: Repeated productions by the same author with slightly different titles MUST be merged only when they match under FR-005; fuzzy, prefix or containment matching is out of scope, and near-duplicates that differ beyond accents, case, punctuation and spacing stay separate.
+- **FR-014**: The missing non-CNPq grants (FAPES and other state agencies) MUST be recorded as a known report limitation in the spec 043 decision update (FR-011); no free-text section is parsed for grants.
 
 ### Key Entities
 
@@ -105,7 +118,7 @@ A maintainer relies on horizon ids to follow productions across runs. The identi
 
 ## Assumptions
 
-- The old report count (6 grant holders in June) is not promised; some grants may have ended or may not be in the CNPq grant block.
+- The old report count (6 grant holders in June) is not promised; some grants may have ended or may not be in the CNPq grant block. In the 2026-11-30 cache, 13 of 435 CVs carry a grant block, 10 of them a productivity grant (5 `DT`, 5 `PQ`); 68 of the 93 roster docentes are cached and 1 of them has a productivity grant.
 - The grant field is read only by the executive docentes report; no export, mart or graph depends on it.
 - Only the canonical production and authorship exports and horizon id assignment read the production tables; no graph, mart or report is affected.
 - Articles already merge by normalized title and year and are unchanged.
