@@ -42,7 +42,10 @@ from src.core.logic.initiative_identity import normalize_text
 # scriptLattes page scraping, so every content hash changes and some values
 # are corrected (spec 043 research R8); a database written before is rebuilt
 # once.
-HORIZON_RULE_VERSION = 9
+# 10 (branch 044): technical and patent productions are matched by the
+# normalized title, year and type, so copies typed with other capitals,
+# accents or punctuation are merged by one rebuild.
+HORIZON_RULE_VERSION = 10
 
 # Similarity (rapidfuzz token_sort_ratio, 0-100) at which two names or titles
 # are the same thing: PersonMatcher's fuzzy threshold, and the "key corrected"

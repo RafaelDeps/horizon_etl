@@ -62,7 +62,8 @@ anywhere under the section root (`iter`), never by fixed path.
 | `atualizacao_cv` | `DATA-ATUALIZACAO` | `ddmmyyyy` → `dd/mm/yyyy`; `""` when not 8 digits |
 | `url` | id | `http://lattes.cnpq.br/<id16>` |
 | `texto_resumo` | `DADOS-GERAIS.RESUMO-CV.TEXTO-RESUMO-CV-RH` | + `" (Texto informado pelo autor)"` when not empty, else `""` |
-| `bolsa_produtividade`, `sexo`, `rotulo`, `periodo`, `endereco_profissional` | n/a | `""` (D8, R12) |
+| `bolsa_produtividade` | `estrutura.cvdoc.BOLSA` | `Bolsista de {description} do CNPq[ - Nível {category}]` for PQ/DT/"Produtividade..." grants, else `""` (D17) |
+| `sexo`, `rotulo`, `periodo`, `endereco_profissional` | n/a | `""` (D8, R12) |
 
 ### 2.2 `formacao_academica[]` (section `formacao`)
 

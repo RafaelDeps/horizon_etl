@@ -77,7 +77,7 @@ Second run: the Lattes phases report 0 reprocessed unchanged documents
 
 ## Known gaps after this spec
 
-- `bolsa_produtividade` is empty, so the docentes report's PQ count is 0
-  (research R12).
+- `bolsa_produtividade` is filled from `BOLSA` (research D17); grants of other
+  agencies (FAPES/CNPq, FUNDECT/CNPq) are still missing.
 - B1-B4 old artefacts are kept on purpose (research R7). Fixing them needs its
   own spec and rule version.

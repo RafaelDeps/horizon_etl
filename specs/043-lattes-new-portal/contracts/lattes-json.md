@@ -36,7 +36,7 @@ Value types follow scriptLattes: years are **strings** (`"2014"`, `""`,
 | `bancas.<bucket>[]` | `generate_docentes_executive`, `generate_mestrado_report` |
 | `estatisticas.*` | `generate_docentes_executive` |
 | `projetos_pesquisa[].integrantes`, `producao_bibliografica.*.autores` | `analyze_network` |
-| `informacoes_pessoais.bolsa_produtividade` | `generate_docentes_executive`: always `""` for now (D8, R12) |
+| `informacoes_pessoais.bolsa_produtividade` | `generate_docentes_executive`: filled from `BOLSA` (D17), `""` when no productivity grant |
 
 ## File set invariants
 

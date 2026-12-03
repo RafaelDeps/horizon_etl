@@ -365,7 +365,7 @@ verification script (R10) counts them on the real data.
 | D5 | project `descricao`, cp1252 smart quotes | "?" (characters lost) | "“", "”" (`\x93`/`\x94` decoded as cp1252 → Unicode quotes) | a few projects | the old text lost characters |
 | D6 | advisorship `titulo` and `orientando` when the title contains ". " | title cut at the last ". ", and the start of the title glued to the student | full title; clean `NOME-DO-ORIENTADO` | 4 of 144 sampled | fixes the branch-036 problem at its source; `clean_student_name` still applies |
 | D7 | `descricao` texts (education, projects) beyond the parts that are read | full HTML paragraph (keywords, "Grande área", "Setores de atividade") | only the parts listed in R6 | every item | these words are not read; only the source-record payload (tracking export) changes |
-| D8 | `informacoes_pessoais.bolsa_produtividade`, `sexo`, `endereco_profissional`, `rotulo`, `periodo` | from the HTML page header | `""` | every CV | not in the API sections we fetch; see R12 |
+| D8 | `informacoes_pessoais.sexo`, `endereco_profissional`, `rotulo`, `periodo` | from the HTML page header | `""` | every CV | not in the API sections we fetch; see R12 (`bolsa_produtividade` moved to D17) |
 | D9 | keys no reader reads (`linhas_de_pesquisa`, `eventos`, `producao_artistica`, `artigos_aceitos`, `resumos_*`, `apresentacoes_trabalhos`, `textos_jornais`, `outras_producoes`, `areas_de_atuacao[].descricao_completa`, `idiomas[].proficiencia_completa`, project `tipo`, activity `disciplinas/linhas_pesquisa/atividades`) | present | left out or empty | n/a | allowed by FR-002 (keys no flow reads) |
 | D10 | `estatisticas` | counts over the old lists | the same counts over the new lists | n/a | derived |
 | D11 | `producoes`, advisorship and project order | HTML page order | XML order (by `SEQUENCIA-*`) | n/a | readers do not depend on order (spec 020 dedupe uses the smallest canonical hash) |
@@ -373,8 +373,9 @@ verification script (R10) counts them on the real data.
 | D13 | `atuacao_profissional[].instituicao` (spec 034 split) | `"Name, ACR, Country"` from the page, often cut at a comma ("Universidade Federal de") | `"Name, ACR, Country"` when `formacao` lists the institution, else `"Name"` | most activities | the API `atuacoes` section has no acronym or country; the old values were often broken anyway |
 | D15 | `atuacao_profissional[]` dated activities | one row per dated activity (teaching, administration, councils, research, internships…): 5,369 of the 9,368 rows of 2026-11-23, unique by institution and period | the same rows from the `ATIVIDADES-DE-*` children, without project participations | about 5,900 rows; 96% of the old activity rows match by institution and period | the first converter mapped only `VINCULOS` and lost them (found comparing the local run of 2026-11-27 with the 11-23 export). Project participations were never rows in the old export |
 | D16 | `atuacao_profissional[]` reviewing and editorial roles | not rows: the Lattes page lists them in their own sections (6 such rows in the 9,368 of 2026-11-23) | left out: a bond whose free text is `Revisor de periódico`, `Revisor de projeto de fomento`, `Membro de comitê assessor` or `Membro de corpo editorial` | 856 rows at 562 journals and agencies in the 435 CVs of 2026-11-27 | the API stores them as an `ATUACAO-PROFISSIONAL` with a free-text bond at the journal or agency, so the first D15 run counted them as jobs. Hand-typed variants ("Consultor Ad Hoc") stay, as before. Keeping them as their own category is left to a later spec |
+| D17 | `informacoes_pessoais.bolsa_produtividade` | grant text from the HTML header | `Bolsista de {description} do CNPq[ - Nível {category}]` from `estrutura.cvdoc.BOLSA` for PQ/DT/"Produtividade..." grants, else `""` | scale 10 of 435 CVs (2026-11-30) | the grant is in the `BOLSA` block of `estrutura` (spec 044), so R12 is superseded for this field. Known limitation: FAPES/FUNDECT grants are not in the CNPq block and stay missing (backlog TD-064) |
 | D14 | `ano` of productions; productions with no year | n/a | year from `ANO`, `ANO-DO-*`, then any other `ANO-*` (patents, trademarks and designs: `ANO-DESENVOLVIMENTO`; cultivars: `ANO-SOLICITACAO`). Articles, papers, books, chapters, technical productions and registrations that still have no year are left out | 3 items in the 435 CVs of 2026-11-26 (2 software, 1 paper) | found in the first full local run: `articles.year` and `research_productions.year` are NOT NULL, and one undated item rolled back the whole CV (spec 021). 42 of 435 CVs lost their profile, projects, articles and degrees that way |
-| D17 | `premios_titulos[]` → `awards` | at most one award per researcher: 180 awards for 180 researchers in the export of 2026-11-28 | every `PREMIO-TITULO` item, deduped inside one CV by (title, year) (commit 1989672) | 885 awards for 183 researchers in the weekly of 2026-12-02, no duplicate (researcher, title, year) | data that was lost (the old export never held two awards of one researcher); recorded after the first weekly on main |
+| D18 | `premios_titulos[]` → `awards` | at most one award per researcher: 180 awards for 180 researchers in the export of 2026-11-28 | every `PREMIO-TITULO` item, deduped inside one CV by (title, year) (commit 1989672) | 885 awards for 183 researchers in the weekly of 2026-12-02, no duplicate (researcher, title, year) | data that was lost (the old export never held two awards of one researcher); recorded after the first weekly on main |
 
 `authors_str` (`autores`) is copied only into the source-record payload. No
 entity reads it. It is joined with `" ; "`, while the old HTML had irregular
@@ -438,10 +439,13 @@ warning in the log only (that is what hid this outage).
 
 ## R12. `bolsa_produtividade` and other header fields
 
-**Decision**: written as `""`. The docentes report's "bolsistas PQ" count
-reads 0 until a source is found. This is listed in the quickstart as a known
-report gap, and a follow-up should check `indicadores/preview?idLattes=` and
-`informacoes-complementares`.
+**Decision**: the header fields other than the grant are written as `""`.
+Superseded for `bolsa_produtividade` by D17 (spec 044): it is filled from
+`estrutura.cvdoc.BOLSA`, not from `indicadores/preview` as first suggested.
+The original decision follows.
+
+Original decision: written as `""`. The docentes report's "bolsistas PQ" count
+read 0 until a source was found.
 
 **Rationale**: no fetched section has it. Guessing a source (`estrutura` has
 `IN-DGP` and `ATUACAO-PROFISSIONAL.enquadramento`, not the CNPq grant) would

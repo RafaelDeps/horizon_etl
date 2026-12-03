@@ -17,6 +17,7 @@ import unicodedata
 import xml.etree.ElementTree as ET
 from typing import Any, Dict, Iterable, List, Optional, Tuple
 
+from src.core.logic.initiative_identity import normalize_text
 from src.core.logic.lattes_bundle import curriculum_document
 from src.core.ports.lattes_source import LattesBundle
 
@@ -272,6 +273,35 @@ def _institution_label(
 # --------------------------------------------------------------------------
 
 
+_STANDARD_GRANTS = {
+    "PQ": "Produtividade em Pesquisa",
+    "DT": "Produtividade Desen. Tec. e Extensão Inovadora",
+}
+
+
+def _productivity_grant(cvdoc: Dict[str, Any]) -> str:
+    """Spec 044 (D17): the CNPq productivity grant of ``BOLSA`` in the legacy
+    scriptLattes text, or "" for any other grant or none.
+
+    ``BOLSA`` is a dict (the only form seen) or, defensively, a list: the first
+    qualifying entry wins."""
+    block = cvdoc.get("BOLSA")
+    entries = block if isinstance(block, list) else [block]
+    for entry in entries:
+        if not isinstance(entry, dict):
+            continue
+        code = _text(entry.get("codModalidade")).upper()
+        desc = _text(entry.get("dscModalidade"))
+        cat = _text(entry.get("codCategoria"))
+        if code not in _STANDARD_GRANTS and not normalize_text(desc).startswith(
+            "produtividade"
+        ):
+            continue
+        desc = desc or _STANDARD_GRANTS.get(code, "")
+        return f"Bolsista de {desc} do CNPq" + (f" - Nível {cat}" if cat else "")
+    return ""
+
+
 def _personal_info(cvdoc: Dict[str, Any], lattes_id: str) -> Dict[str, str]:
     general = cvdoc.get("DADOS-GERAIS") or {}
     date = str(cvdoc.get("DATA-ATUALIZACAO") or "")
@@ -286,8 +316,9 @@ def _personal_info(cvdoc: Dict[str, Any], lattes_id: str) -> Dict[str, str]:
         "atualizacao_cv": updated,
         "url": f"http://lattes.cnpq.br/{lattes_id}",
         "texto_resumo": f"{resume} (Texto informado pelo autor)" if resume else "",
-        # Not in any fetched section (research R12, D8).
-        "bolsa_produtividade": "",
+        # From estrutura.cvdoc.BOLSA (spec 044, D17); the fields below are not
+        # in any fetched section (research R12, D8).
+        "bolsa_produtividade": _productivity_grant(cvdoc),
         "sexo": "",
         "rotulo": "",
         "periodo": "",
