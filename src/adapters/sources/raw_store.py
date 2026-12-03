@@ -23,7 +23,13 @@ from src.core.ports.raw_store import ICnpqPageStore, IDownloadManifest
 
 LATTES_MANIFEST = os.path.join("data", "raw", "lattes", "download_manifest.json")
 CNPQ_PAGES = os.path.join("data", "raw", "cnpq")
-LATTES_CACHE = "cache"
+# Where the stored curricula live: the API bundles of spec 043, one folder per
+# 16-digit id. It must be the folder the download writes to
+# (src/flows/lattes/download.py: cache/LATTES_API_CACHE). While it still said
+# "cache" (the retired HTML copies), every reader built without an explicit
+# folder saw no curriculum: the projects and advisorships flows recorded no
+# download date and the unidentified-CV retry never dropped a copy.
+LATTES_CACHE = os.path.join("cache", "lattes_api")
 _LATTES_FILE = re.compile(r"^\d{16}$")
 _CNPQ_FILE = re.compile(r"^(\d{16})\.json$")
 
