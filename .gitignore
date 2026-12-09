@@ -11,6 +11,11 @@ data/*
 !data/lattes_run/
 data/lattes_run/*
 !data/lattes_run/lattes.list
+# Arquivo de curadoria do research_hub (spec 046): fonte versionada, muda só por
+# Pull Request. O restante de data/curation/ continua fora do git.
+!data/curation/
+data/curation/*
+!data/curation/horizon_curations.json
 # Artefatos gerados pelos pipelines (JSON/Parquet canônicos, marts, grafos e
 # demais produtos de saída) NÃO são versionados. Só os relatórios consumíveis
 # (.html/.pdf) e os pacotes (.zip) vão para o git; ver !data/exports/**/*.html.

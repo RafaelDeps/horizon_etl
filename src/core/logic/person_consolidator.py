@@ -225,7 +225,17 @@ class PersonConsolidator:
                 merged += 1
         return merged
 
-    def consolidate_pair(self, winner_id: int, loser_id: int) -> None:
+    def consolidate_pair(
+        self,
+        winner_id: int,
+        loser_id: int,
+        pinned_horizon_id: Optional[str] = None,
+        extra_candidates: Optional[List[str]] = None,
+    ) -> None:
+        """Merges ``loser_id`` into ``winner_id``. Spec 046: a curation merge
+        passes the id the curator chose (``pinned_horizon_id``) and the
+        loser's published ids (``extra_candidates``), so they become aliases
+        of the winner."""
         if winner_id == loser_id:
             return
 
@@ -254,7 +264,9 @@ class PersonConsolidator:
             )
 
             with conn:
-                self._record_merge(conn, winner_id, loser_id)
+                self._record_merge(
+                    conn, winner_id, loser_id, pinned_horizon_id, extra_candidates
+                )
                 self._merge_person_record(conn, winner_id, loser_id)
                 self._merge_researcher_record(conn, winner_id, loser_id)
                 self._merge_person_emails(conn, winner_id, loser_id)
@@ -357,7 +369,12 @@ class PersonConsolidator:
                 conn.execute("DELETE FROM persons WHERE id = ?", (loser_id,))
 
     def _record_merge(
-        self, conn: sqlite3.Connection, winner_id: int, loser_id: int
+        self,
+        conn: sqlite3.Connection,
+        winner_id: int,
+        loser_id: int,
+        pinned_horizon_id: Optional[str] = None,
+        extra_candidates: Optional[List[str]] = None,
     ) -> None:
         """Spec 020 (research R7): the ids the loser was known by, captured
         before its rows are gone, so they become aliases of the winner."""
@@ -366,11 +383,17 @@ class PersonConsolidator:
             "LEFT JOIN researchers r ON r.id = p.id WHERE p.id = ?",
             (loser_id,),
         ).fetchone()
+        candidates = list(
+            dict.fromkeys(
+                list(extra_candidates or []) + merge_candidates("person", dict(row))
+            )
+        )
         record_merge(
             conn,
             "person",
-            merge_candidates("person", dict(row)),
+            candidates,
             winner_id,
+            pinned_horizon_id=pinned_horizon_id,
         )
 
     def _merge_person_record(

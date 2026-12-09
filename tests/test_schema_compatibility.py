@@ -32,7 +32,11 @@ NEW_TABLES = {
 # Migrations that create an index on a new table rather than a table.
 NEW_INDEXES = {"0010_source_document_items_index", "0014_source_field_claims_index"}
 # Migrations that add a column to a new (ETL-owned) table (spec 023).
-NEW_COLUMNS = {"0012_source_document_downloaded_at"}
+NEW_COLUMNS = {
+    "0012_source_document_downloaded_at",
+    # Spec 046: the curator's kept id on the merge log.
+    "0016_horizon_merge_log_pinned_id",
+}
 # Shipped before spec 020; the base schema is taken after it.
 PRE_020 = "0001_initiatives_enrichment_json"
 
