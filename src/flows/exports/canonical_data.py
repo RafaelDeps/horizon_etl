@@ -265,6 +265,32 @@ def export_advisorship_analytics_task(output_dir: str):
     exporter.generate_advisorship_mart(input_path, output_path)
 
 
+@task(name="apply_curation_overlay_task")
+def apply_curation_overlay_task(output_dir: str):
+    """Spec 046: applies the field corrections of the research_hub curation
+    file to the exported files, before the marts and graphs read them. Reads
+    the ids stored by assign_horizon_ids; never writes to the database. Any
+    error leaves the export as it was (research R9)."""
+    try:
+        from src.flows.exports.curation_overlay import (
+            CURATION_PATH,
+            apply_curation_overlay,
+        )
+
+        store = SqliteHorizonIdStore(sqlite_path_from_url(os.getenv("DATABASE_URL")))
+        apply_curation_overlay(
+            output_dir, CURATION_PATH, store.current_ids(), store.current_aliases()
+        )
+    except Exception as exc:  # the curation must never sink the export
+        logger.warning("Curation overlay skipped: {}", type(exc).__name__)
+    try:
+        from src.flows.exports.curation_overlay import write_curation_report
+
+        write_curation_report(output_dir)
+    except Exception as exc:
+        logger.warning("Curation report skipped: {}", type(exc).__name__)
+
+
 @task(name="export_horizon_ids_task")
 def export_horizon_ids_task(output_dir: str):
     """Spec 020: publishes the permanent ids and their aliases in two new
@@ -536,6 +562,9 @@ def export_canonical_data_flow(
     export_attribute_assertions_task(output_dir)
     export_entity_change_logs_task(output_dir)
     export_fellowships_task(output_dir)
+    # Spec 046: the curation's field corrections, on every *_canonical.json,
+    # before the advisorship mart and the graphs read them.
+    apply_curation_overlay_task(output_dir)
     export_advisorship_analytics_task(output_dir)
     export_people_relationship_graph_flow(output_dir=output_dir)
     export_people_collaboration_graph_flow(output_dir=output_dir)

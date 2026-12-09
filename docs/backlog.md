@@ -767,3 +767,28 @@ these differences remain, none of them in a field the merge decides:
 - **TD-065 — Near-duplicate productions stay separate**: productions that
   differ beyond accents, case, punctuation and spacing in the title are not
   merged (FR-013). Status: Open.
+
+## Follow-ups — origin: `specs/046-research-hub-curation` (2026-12-09)
+
+- **TD-066 — A curation merge cannot be undone**: removing a `merge` from
+  `data/curation/horizon_curations.json` leaves the records merged and the
+  merged ids as aliases (the identity contract forbids taking a published id
+  back). Undoing needs its own operation. Status: Open.
+- **TD-067 — More curated fields and merge types**: the first version accepts
+  six `set_field` pairs and merges of persons, organizations and research
+  groups; initiatives, articles, advisorships and other fields (e.g. the
+  institution text of education and professional activities, which has no id)
+  are not curated yet. Status: Open.
+- **TD-068 — research_hub side of the curation**: research_hub must record
+  each correction as an operation keyed by `horizon_id`, send the curation file
+  by Pull Request and read `curation_report.json`; tracked in issues
+  ifesserra-lab/research_hub#4 to #8 (created 2026-12-09). Status: Open.
+- **TD-069 — A curated merge is redone every run**: the ingestion does not
+  know about a curation merge, so it re-creates the merged record from the
+  sources on the next weekly (fork run 48383458346 re-created the organization
+  "Universidade Federal do Espí­rito Santo, UFES, Brasil" and the person
+  "Pedro V. M. Dixini"), and `apply_curation` merges it again. The exports stay
+  right (one record, stable aliases), but the database is rewritten every run
+  and the report says `applied` instead of `already_matched`, against SC-003.
+  Fix: resolve a record whose key matches a curation-merged id to the kept
+  record during ingestion. Status: Open.

@@ -164,6 +164,12 @@ MIGRATIONS: List[Tuple[str, str]] = [
         " listed_name TEXT NOT NULL,"
         " updated_at TEXT NOT NULL)",
     ),
+    # Spec 046: a merge asked by the research_hub curation keeps the id the
+    # curator chose (research R3); automatic merges leave it NULL.
+    (
+        "0016_horizon_merge_log_pinned_id",
+        "ALTER TABLE horizon_merge_log ADD COLUMN pinned_horizon_id TEXT",
+    ),
 ]
 
 

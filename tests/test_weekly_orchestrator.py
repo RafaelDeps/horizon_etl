@@ -597,3 +597,46 @@ def test_a_summary_write_error_does_not_change_the_result(tmp_path, monkeypatch)
         patch.object(wo.subprocess, "run", side_effect=fake),
     ):
         assert wo.run_weekly() == 0
+
+
+def test_apply_curation_runs_after_the_merges_and_before_the_ids():
+    # Spec 046: the curation merges act on the final persons and must be
+    # logged before assign_horizon_ids keeps the curator's id; never critical.
+    names = [p[0] for p in wo._PHASES]
+    position = names.index("apply_curation")
+    assert names[position - 1] == "linkedin_links"
+    assert names[position + 1] == "assign_horizon_ids"
+    assert names.index("consolidate_duplicates") < position
+    name, argv_tail, _timeout, critical, mode = wo._PHASES[position]
+    assert argv_tail == ["apply_curation"]
+    assert critical is False
+    assert mode == "app"
+
+
+def test_curation_notice_line(tmp_path):
+    # Spec 046: one ::notice:: line with the count per outcome of the
+    # curation report; no line without a report.
+    import json as _json
+
+    assert wo._curation_notice_line(str(tmp_path)) is None
+    (tmp_path / "curation_report.json").write_text(
+        _json.dumps(
+            {
+                "counts": {
+                    "applied": 3,
+                    "already_matched": 2,
+                    "conflict": 1,
+                    "invalid": 1,
+                    "missing_record": 0,
+                    "superseded": 4,
+                }
+            }
+        ),
+        encoding="utf-8",
+    )
+    assert wo._curation_notice_line(str(tmp_path)) == (
+        "::notice::Curadoria: 3 aplicadas, 2 já iguais, 1 conflitos, "
+        "1 inválidas, 0 sem registro, 4 substituídas."
+    )
+    (tmp_path / "curation_report.json").write_text("{broken", encoding="utf-8")
+    assert wo._curation_notice_line(str(tmp_path)) is None

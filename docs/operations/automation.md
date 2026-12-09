@@ -117,6 +117,51 @@ imprime, e os dois passos do aviso tem `continue-on-error`. Sem o secret, ou
 com o Slack fora do ar, a run so mostra um `::warning::` e termina com o mesmo
 resultado que teria sem o aviso.
 
+## Curadoria do research_hub (spec 046)
+
+O research_hub (aplicativo de curadoria da org) pode corrigir dados do Horizon
+de forma que a correcao vale em toda weekly seguinte, inclusive quando o banco
+e recriado. A correcao nao e feita no zip exportado: ela vira uma operacao no
+arquivo versionado `data/curation/horizon_curations.json`, que so muda por Pull
+Request (o research_hub envia; o mantenedor revisa e aceita). Contrato completo:
+`specs/046-research-hub-curation/contracts/curation-file.md`.
+
+Toda operacao identifica o registro pelo `horizon_id` (nunca pelo `id`
+numerico, que muda quando o banco e recriado) e segue os aliases. Dois tipos:
+
+- `set_field`: corrige um campo, acima de todas as fontes (Lattes, SigPesq,
+  CNPq). Campos aceitos: campus do pesquisador, do grupo de pesquisa e da
+  iniciativa (valor = `horizon_id` do campus, ex.: `campus:vitoria`); nome da
+  pessoa; status da iniciativa (um dos status que a rodada ja usa); nome da
+  organizacao. O banco guarda o valor da fonte; a correcao e aplicada na
+  exportacao (passo `apply_curation_overlay_task`, antes do mart de orientacoes
+  e dos grafos), em todo lugar do export onde o registro aparece. Corrigir um
+  nome nao muda o `horizon_id`.
+- `merge`: junta registros de pessoa, organizacao ou grupo de pesquisa. A fase
+  `apply_curation` (depois de `linkedin_links`, antes de `assign_horizon_ids`)
+  move todos os vinculos para o registro escolhido pelo curador, que mantem o
+  seu `horizon_id`; os ids dos outros viram alias com motivo `merge`.
+
+Resultado de cada operacao em toda rodada, no arquivo `curation_report.json`
+dentro do `exports_canonical.zip`: `applied`, `already_matched` (a fonte ja
+traz o valor, ou a fusao ja foi feita), `conflict` (a fonte mudou depois da
+correcao; a correcao continua valendo e o relatorio avisa), `invalid`,
+`missing_record` (id desconhecido ou aposentado) e `superseded` (outra
+correcao mais nova no mesmo campo). O log da weekly mostra uma linha
+`::notice::Curadoria: ...` com as contagens.
+
+Regras importantes:
+
+- Arquivo ausente, invalido ou operacao invalida nunca derrubam a weekly; o
+  relatorio diz o motivo.
+- Uma operacao com CPF ou telefone (em qualquer valor ou no motivo) e recusada,
+  e o valor nunca aparece em log nem relatorio. O arquivo e publico.
+- Tirar um `set_field` do arquivo faz o campo voltar ao valor da fonte na
+  rodada seguinte. Tirar um `merge` **nao** desfaz a fusao: os ids publicados
+  continuam alias do registro mantido.
+- O `id` numerico do export continua mudando quando o banco e recriado; use o
+  `horizon_id`.
+
 ## Artefatos publicados
 
 Artifact do GitHub Actions (retencao de 30 dias):

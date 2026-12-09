@@ -683,3 +683,54 @@ def test_an_old_activity_id_shared_by_two_rows_is_retired(tmp_path, db_a):
     current = _activity_history(tmp_path, db_a, ["2010 - 2012", "2010 - 2015"])
     assert len(set(current)) == 2 and not any("~" in h for h in current)
     assert _aliases(db_a)[OLD_ACTIVITY_ID] == (None, "retired")
+
+
+# --- Spec 046: a curation merge keeps the id the curator chose --------------
+
+
+def _merge_pinned(path, winner_name, loser_name, pinned):
+    winner, loser = _person_id(path, winner_name), _person_id(path, loser_name)
+    con = sqlite3.connect(path)
+    row = con.execute(
+        "SELECT p.id, p.name, r.cnpq_url FROM persons p "
+        "LEFT JOIN researchers r ON r.id = p.id WHERE p.id = ?",
+        (loser,),
+    ).fetchone()
+    record_merge(
+        con,
+        "person",
+        merge_candidates("person", dict(zip(("id", "name", "cnpq_url"), row))),
+        winner,
+        pinned_horizon_id=pinned,
+    )
+    con.execute("DELETE FROM researchers WHERE id = ?", (loser,))
+    con.execute("DELETE FROM persons WHERE id = ?", (loser,))
+    con.commit()
+    con.close()
+
+
+def test_pinned_merge_keeps_the_chosen_id_over_a_lattes_id(db_a):
+    _sql(db_a, "INSERT INTO persons (id, name) VALUES (9001, 'Karin S. Komati')")
+    _assign(db_a)
+    kept = f"person:h:{hash12('Karin S. Komati')}"
+    lattes = "person:lattes:9860697624155451"
+    assert {kept, lattes} <= set(_current(db_a))
+
+    _merge_pinned(db_a, "Karin S. Komati", "Karin Satie Komati", kept)
+    _assign(db_a)
+
+    assert kept in _current(db_a)
+    assert lattes not in _current(db_a)
+    assert _aliases(db_a)[lattes] == (kept, "merge")
+    # Later runs keep the choice.
+    _assign(db_a)
+    assert kept in _current(db_a)
+    assert _aliases(db_a)[lattes] == (kept, "merge")
+
+
+def test_unpinned_merge_still_prefers_the_lattes_id(db_a):
+    _sql(db_a, "INSERT INTO persons (id, name) VALUES (9001, 'Karin S. Komati')")
+    _assign(db_a)
+    _merge(db_a, "Karin S. Komati", "Karin Satie Komati")
+    _assign(db_a)
+    assert "person:lattes:9860697624155451" in _current(db_a)

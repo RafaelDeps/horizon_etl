@@ -67,6 +67,19 @@ def _apply_merges(layer: List[IdDecision], merges: List[dict]) -> int:
         d = by_entity.get((merge["entity_type"], merge["winner_entity_id"]))
         if d is None:
             continue
+        pinned = merge.get("pinned_horizon_id")
+        if pinned:
+            # Spec 046 (research R3): a curation merge keeps the id the
+            # curator chose, whatever the priority of the losers' ids.
+            if pinned == d.horizon_id or pinned in used:
+                continue
+            used.discard(d.horizon_id)
+            used.add(pinned)
+            merge.setdefault("displaced", []).append(d.horizon_id)
+            d.candidates = list(dict.fromkeys([pinned] + d.candidates))
+            d.horizon_id, d.rule, d.natural_key = pinned, "merge", None
+            changed += 1
+            continue
         pool = [c for c in merge["loser_candidate_ids"] if c not in used]
         # Spec 029: an id with a collision suffix ("~...") is never chosen over
         # a bare candidate; without a bare one the choice is as it was.

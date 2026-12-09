@@ -121,16 +121,37 @@ def read_published_history(zip_path: str) -> Dict[str, list]:
     return out
 
 
+def _has_column(con: sqlite3.Connection, table: str, column: str) -> bool:
+    return any(row[1] == column for row in con.execute(f"PRAGMA table_info({table})"))
+
+
 def record_merge(
     conn: sqlite3.Connection,
     entity_type: str,
     loser_candidate_ids: List[str],
     winner_entity_id: int,
+    pinned_horizon_id: Optional[str] = None,
 ) -> None:
     """Writes a ``horizon_merge_log`` row inside the consolidator's own
     transaction, before the loser is deleted (research R7). Does nothing on a
-    database the migrations have not reached yet."""
+    database the migrations have not reached yet. Spec 046: a curation merge
+    passes the id the curator chose as ``pinned_horizon_id``."""
     if not loser_candidate_ids or not _table_exists(conn, "horizon_merge_log"):
+        return
+    if pinned_horizon_id and _has_column(
+        conn, "horizon_merge_log", "pinned_horizon_id"
+    ):
+        conn.execute(
+            "INSERT INTO horizon_merge_log (entity_type, loser_candidate_ids, "
+            "winner_entity_id, merged_at, pinned_horizon_id) VALUES (?, ?, ?, ?, ?)",
+            (
+                entity_type,
+                json.dumps(loser_candidate_ids),
+                winner_entity_id,
+                _now(),
+                pinned_horizon_id,
+            ),
+        )
         return
     conn.execute(
         "INSERT INTO horizon_merge_log (entity_type, loser_candidate_ids, "
@@ -213,6 +234,11 @@ class SqliteHorizonIdStore(IHorizonIdStore):
         }
         with closing(self._connect()) as con:
             if _table_exists(con, "horizon_merge_log"):
+                pinned = (
+                    ", pinned_horizon_id"
+                    if _has_column(con, "horizon_merge_log", "pinned_horizon_id")
+                    else ""
+                )
                 history["merges"] = [
                     {
                         **dict(r),
@@ -220,7 +246,7 @@ class SqliteHorizonIdStore(IHorizonIdStore):
                     }
                     for r in con.execute(
                         "SELECT id, entity_type, loser_candidate_ids, "
-                        "winner_entity_id, consumed_at FROM horizon_merge_log "
+                        f"winner_entity_id, consumed_at{pinned} FROM horizon_merge_log "
                         "ORDER BY id"
                     )
                 ]
