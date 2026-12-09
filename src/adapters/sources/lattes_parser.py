@@ -29,7 +29,8 @@ class LattesProject:
 
 class LattesParser:
     """
-    Parses Lattes JSON structure to extract projects and articles.
+    Parses the Lattes JSON shape (specs/043-lattes-new-portal/contracts/lattes-json.md)
+    to extract projects and articles.
     """
 
     def normalize_title(self, title: Optional[str]) -> str:
@@ -220,13 +221,22 @@ class LattesParser:
         """
         items = data.get("premios_titulos") or []
         parsed = []
+        # A CV may list one award twice; the ingest only dedupes against rows
+        # already in the database, so repeats inside one CV are dropped here.
+        # The same award in another year is a separate award and is kept.
+        seen = set()
         for item in items:
             if not isinstance(item, dict):
                 continue
             title = (item.get("descricao") or item.get("titulo") or "").strip()
             if not title:
                 continue
-            parsed.append({"title": title[:255], "year": self._to_int(item.get("ano"))})
+            award = {"title": title[:255], "year": self._to_int(item.get("ano"))}
+            key = (award["title"], award["year"])
+            if key in seen:
+                continue
+            seen.add(key)
+            parsed.append(award)
         return parsed
 
     def parse_languages(self, data: Dict) -> List[Dict[str, Any]]:
@@ -420,7 +430,7 @@ class LattesParser:
     def parse_advisorships(self, data: Dict) -> List[Dict[str, Any]]:
         """
         Parses advisorships from JSON.
-        Supports both direct 'orientacoes' dict (scriptLattes style) and 'dados_complementares' list (generic style).
+        Supports both direct 'orientacoes' dict (Lattes JSON shape, contracts/lattes-json.md) and 'dados_complementares' list (generic style).
         """
         advisorships = []
 

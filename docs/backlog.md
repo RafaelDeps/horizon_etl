@@ -655,7 +655,9 @@ these differences remain, none of them in a field the merge decides:
   fields (`advisor_name` in `src/core/logic/person_name_rules.py` reads past
   the academic titles; the old capture stopped at the first full stop, which
   gave "Prof", "Dr", "Ph", "M") and for one-letter project members, which are
-  skipped; validation pending.
+  skipped; validation pending. Branch 042 closes the ordinal titles, "no
+  advisor" statements and role-label members (rule version 8); validation
+  pending; remaining cases in TD-062 and TD-063.
 - **TD-049 — Advisorships are stored with the type "Research Project"**:
   `ProjectLoader` writes every row with its own initiative type, which is
   always "Research Project"; 11,367 of 11,876 advisorships carry it (509
@@ -750,3 +752,18 @@ these differences remain, none of them in a field the merge decides:
   A rebuild and an incremental run therefore differ in these rows.
   Out of scope of 041 (the same person under two spellings).
   Status: Open.
+- **TD-062 — Title and advisor fields swapped in a degree description**: person
+  8932, CV `206_José-Claudio-Valbuza_*`. The title sits in the advisor field
+  and the advisor in the title field. Branch 042 adds no rule, because both
+  possible heuristics (length, connectors) can reject real names. Status: Open.
+- **TD-063 — "Curso sem orientador" stored as a person**: person 11985. It is
+  not an exact no-advisor value, so `is_no_advisor` keeps it. Status: Open.
+
+## Follow-ups — origin: `specs/044-lattes-followups` (2026-11-30)
+
+- **TD-064 — Grants of other agencies missing from the docentes report**:
+  FAPES/CNPq and FUNDECT/CNPq grants are not in `estrutura.cvdoc.BOLSA`, so
+  they stay missing from the report; free text is not parsed. Status: Open.
+- **TD-065 — Near-duplicate productions stay separate**: productions that
+  differ beyond accents, case, punctuation and spacing in the title are not
+  merged (FR-013). Status: Open.

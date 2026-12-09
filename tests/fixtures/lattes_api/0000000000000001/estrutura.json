@@ -1,0 +1,4 @@
+{
+  "cvid": "ABC1234",
+  "cvdoc": "{\"SECOES\": \"FORMACAO,ATUACOES,PRODUCOES\", \"HORA-ATUALIZACAO\": \"101500\", \"IN-DGP\": false, \"NUMERO-IDENTIFICADOR\": \"0000000000000001\", \"DATA-ATUALIZACAO\": \"01022026\", \"DADOS-GERAIS\": {\"NOME-EM-CITACOES-BIBLIOGRAFICAS\": \"UM, P. E.;Um, Pessoa Exemplo\", \"NOME-COMPLETO\": \"Pessoa Exemplo Um\", \"RESUMO-CV\": {\"TEXTO-RESUMO-CV-RH-EN\": \"Example summary.\", \"TEXTO-RESUMO-CV-RH\": \"Pesquisadora   fictícia com resumo de exemplo.&amp;#10;Segunda linha.\"}, \"ORCID-ID\": \"\", \"DATA-FALECIMENTO\": \"\"}}"
+}

@@ -12,8 +12,9 @@ import src.flows.portal_stops as portal_stops
 from src.adapters.sources.raw_store import JsonDownloadManifest
 from src.core.logic.access_check_retry import AccessCheckRetrySettings
 from src.core.logic.raw_rotation import counts_line
+from src.core.ports.lattes_source import AccessCheckPage
 from src.flows.lattes.download import rotate_lattes_downloads
-from tests.test_lattes_rotation import CAPTCHA, _page
+from tests.test_lattes_rotation import _page
 
 IDS = [f"{i:016d}" for i in range(1, 21)]
 OLD = "2026-10-01T00:00:00Z"
@@ -21,9 +22,9 @@ NO_PAUSE = AccessCheckRetrySettings(workers=1, pause_s=0.0)
 
 
 class Portal:
-    """Writes ``<dir>/<id>``: the access check page when ``rejects(id, k)``
-    (k counts the requests for that id from 1, n all requests from 1), the
-    curriculum otherwise. Counts the requests in flight."""
+    """Writes ``<dir>/<id>``: raises ``AccessCheckPage`` when ``rejects(id, k)``
+    (k counts the requests for that id from 1, n all requests from 1), writes
+    the curriculum otherwise. Counts the requests in flight."""
 
     def __init__(self, rejects=lambda lattes_id, k, n: False):
         self.rejects = rejects
@@ -41,9 +42,10 @@ class Portal:
             self.in_flight += 1
             self.max_in_flight = max(self.max_in_flight, self.in_flight)
         try:
-            body = CAPTCHA if self.rejects(lattes_id, k, n) else _page(lattes_id, "v2")
+            if self.rejects(lattes_id, k, n):
+                raise AccessCheckPage(f"access check for {lattes_id}")
             with open(os.path.join(directory, lattes_id), "w") as f:
-                f.write(body)
+                f.write(_page(lattes_id, "v2"))
         finally:
             with self._lock:
                 self.in_flight -= 1
@@ -206,16 +208,12 @@ def test_a_timeout_that_ends_on_the_access_check_page_joins_the_second_pass(tmp_
     calls = []
 
     def downloader(lattes_id, directory):
-        # what bounded_baixa_cv_lattes leaves after a retried timeout: the
-        # page of its last attempt
+        # the API served its access check page for the first request
         calls.append(lattes_id)
-        body = (
-            CAPTCHA
-            if calls.count(lattes_id) == 1 and lattes_id == IDS[0]
-            else _page(lattes_id, "v2")
-        )
+        if calls.count(lattes_id) == 1 and lattes_id == IDS[0]:
+            raise AccessCheckPage(f"access check for {lattes_id}")
         with open(os.path.join(directory, lattes_id), "w") as f:
-            f.write(body)
+            f.write(_page(lattes_id, "v2"))
 
     counts = _rotate(cache, path, downloader, ids=IDS[:3])
     assert calls.count(IDS[0]) == 2 and counts["recovered"] == 1

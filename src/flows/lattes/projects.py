@@ -467,6 +467,30 @@ def _with_clean_doi(art: dict) -> dict:
     return {**art, "doi": normalize_doi(art.get("doi"))}
 
 
+def _find_production(session, title, year, type_id) -> Optional[int]:
+    """Id of the stored research production that is this work, or None
+    (spec 044).
+
+    Same ``normalize_text`` title, same year and same production type; the
+    lowest id wins. A title that normalizes to empty never matches. Column-only
+    SQL (no ORM query, no join); the title is compared in Python so it works
+    unchanged on SQLite and PostgreSQL."""
+    name = normalize_text(title)
+    if not name:
+        return None
+    rows = session.execute(
+        text(
+            "SELECT id, title FROM research_productions "
+            "WHERE year = :y AND production_type_id = :pti ORDER BY id"
+        ),
+        {"y": year, "pti": type_id},
+    ).fetchall()
+    for row in rows:
+        if normalize_text(row[1]) == name:
+            return row[0]
+    return None
+
+
 def _find_article(session, title, year, doi) -> Optional[int]:
     """Id of the stored article that is this work, or None (spec 029, D4).
 
@@ -968,8 +992,10 @@ def ingest_technical_productions_task(productions, target_researcher, session):
     """Ingests Lattes technical/patent productions (producao_tecnica,
     patentes_registros) into `research_productions`.
 
-    Production type is get-or-created by category name; production deduped by
-    (title, year, production_type_id) for this researcher.
+    Production type is get-or-created by category name; a production is matched
+    by the normalized title (``normalize_text``), year and production type, so
+    copies typed with other capitals, accents or punctuation are one row
+    (spec 044).
     """
     type_ctrl = ProductionTypeController()
     prod_ctrl = ResearchProductionController()
@@ -1005,14 +1031,7 @@ def ingest_technical_productions_task(productions, target_researcher, session):
             # that crashes native psycopg2/libpq with SIGSEGV on PostgreSQL
             # (same root cause as Article.authors in the articles task). Fetch
             # only the row id so the author graph is never materialized.
-            existing_id = session.execute(
-                text(
-                    "SELECT id FROM research_productions "
-                    "WHERE title = :t AND year = :y AND production_type_id = :pti "
-                    "LIMIT 1"
-                ),
-                {"t": title, "y": year, "pti": type_id},
-            ).scalar()
+            existing_id = _find_production(session, title, year, type_id)
 
         try:
             if existing_id is None:

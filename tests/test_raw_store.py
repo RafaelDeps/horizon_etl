@@ -55,3 +55,27 @@ def test_page_store(tmp_path):
     assert store.stored() == {A: "2026-11-05T02:00:00Z"}
     assert store.load(B) is None and store.load(C) is None
     assert [p for p in os.listdir(tmp_path / "cnpq") if p.startswith(".tmp-")] == []
+
+
+def test_default_cache_is_the_folder_the_download_writes_to():
+    from src.adapters.sources import raw_store
+    from src.flows.lattes.download import LATTES_API_CACHE
+
+    assert os.path.normpath(raw_store.LATTES_CACHE) == os.path.normpath(
+        os.path.join("cache", LATTES_API_CACHE)
+    )
+
+
+def test_default_manifest_dates_the_api_bundles(tmp_path, monkeypatch):
+    """The readers that build the manifest without a folder (projects,
+    advisorships, unidentified-CV retry) must see the stored curricula."""
+    monkeypatch.chdir(tmp_path)
+    bundles = tmp_path / "cache" / "lattes_api"
+    bundles.mkdir(parents=True)
+    for i in (A, B):
+        (bundles / i).write_text("{}")  # one JSON bundle file per id
+    (tmp_path / "cache" / C).write_text("<html/>")  # retired HTML copy
+    manifest = JsonDownloadManifest()
+    manifest.record(A, "2026-12-02T22:30:00Z")
+    manifest.save()
+    assert JsonDownloadManifest().dates() == {A: "2026-12-02T22:30:00Z", B: None}

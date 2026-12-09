@@ -1,0 +1,6 @@
+{
+  "timestamp": "2026-01-01T00:00:00.000+00:00",
+  "status": 500,
+  "error": "Internal Server Error",
+  "path": "/busca-textual-api/v1/busca-curriculo/cv/0000000000000002/estrutura"
+}

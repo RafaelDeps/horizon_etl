@@ -1,0 +1,492 @@
+{
+  "informacoes_pessoais": {
+    "id_lattes": "0000000000000001",
+    "nome_completo": "Pessoa Exemplo Um",
+    "nome_citacoes": "UM, P. E.;Um, Pessoa Exemplo",
+    "atualizacao_cv": "01/02/2026",
+    "url": "http://lattes.cnpq.br/0000000000000001",
+    "texto_resumo": "Pesquisadora fictícia com resumo de exemplo. Segunda linha. (Texto informado pelo autor)",
+    "bolsa_produtividade": "",
+    "sexo": "",
+    "rotulo": "",
+    "periodo": "",
+    "endereco_profissional": ""
+  },
+  "formacao_academica": [
+    {
+      "tipo": "Graduação em Engenharia Exemplar",
+      "nome_instituicao": "Universidade Exemplo, UEX, Brasil",
+      "ano_inicio": "2000",
+      "ano_conclusao": "2004",
+      "descricao": "Título: Estudo exemplar de sistemas. Orientador: Orientador Exemplo Um."
+    },
+    {
+      "tipo": "Especialização em Gestão Exemplar",
+      "nome_instituicao": "Instituto Exemplo de Ensino, Brasil",
+      "ano_inicio": "2005",
+      "ano_conclusao": "2006",
+      "descricao": "Título: Monografia exemplar. Orientador: Não se aplica."
+    },
+    {
+      "tipo": "Mestrado em Ciência Exemplar",
+      "nome_instituicao": "Universidade Exemplo, UEX, Brasil",
+      "ano_inicio": "2006",
+      "ano_conclusao": "2008",
+      "descricao": "Título: Dissertação exemplar, Ano de obtenção: 2008. Orientador: Orientador Exemplo Dois. Coorientador: Coorientador Exemplo Um. Bolsista do(a): Agência Exemplo de Fomento."
+    },
+    {
+      "tipo": "Doutorado em andamento em Informática Exemplar",
+      "nome_instituicao": "Universidade Exemplo, UEX, Brasil",
+      "ano_inicio": "2020",
+      "ano_conclusao": "",
+      "descricao": "Orientador: Orientador Exemplo Três."
+    },
+    {
+      "tipo": "Graduação interrompida em 1999 em Física Exemplar",
+      "nome_instituicao": "Universidade Exemplo, UEX, Brasil",
+      "ano_inicio": "1998",
+      "ano_conclusao": "1999",
+      "descricao": ""
+    }
+  ],
+  "atuacao_profissional": [
+    {
+      "instituicao": "Universidade Exemplo, UEX, Brasil",
+      "instituicao_nome": "Universidade Exemplo",
+      "instituicao_sigla": "UEX",
+      "instituicao_pais": "Brasil",
+      "periodo": "2010 - Atual",
+      "ano_inicio": "2010",
+      "ano_fim": "Atual",
+      "vinculo": "Servidor Público",
+      "enquadramento": "Professor titular",
+      "regime": "Dedicação exclusiva",
+      "cargo_funcao": null,
+      "tipo": "Atuação profissional"
+    },
+    {
+      "instituicao": "Universidade Exemplo, UEX, Brasil",
+      "instituicao_nome": "Universidade Exemplo",
+      "instituicao_sigla": "UEX",
+      "instituicao_pais": "Brasil",
+      "periodo": "2005 - 2009",
+      "ano_inicio": "2005",
+      "ano_fim": "2009",
+      "vinculo": "Professor substituto",
+      "enquadramento": "Professor colaborador",
+      "regime": null,
+      "cargo_funcao": null,
+      "tipo": "Atuação profissional"
+    },
+    {
+      "instituicao": "Empresa Exemplo",
+      "instituicao_nome": "Empresa Exemplo",
+      "instituicao_sigla": null,
+      "instituicao_pais": null,
+      "periodo": "2001 - 2004",
+      "ano_inicio": "2001",
+      "ano_fim": "2004",
+      "vinculo": "Colaborador",
+      "enquadramento": "",
+      "regime": null,
+      "cargo_funcao": null,
+      "tipo": "Atuação profissional"
+    }
+  ],
+  "projetos_pesquisa": [
+    {
+      "nome": "Projeto Pesquisa Exemplar",
+      "ano_inicio": "2015",
+      "ano_conclusao": "Atual",
+      "descricao": [
+        "Descrição: Descrição do projeto & resultados. Segunda linha com “aspas”."
+      ],
+      "tipo": "Projeto de pesquisa",
+      "integrantes": [
+        {"nome": "Pessoa Exemplo Um", "papel": "Coordenador"},
+        {"nome": "Colega Exemplo Dois", "papel": "Integrante"}
+      ],
+      "financiadores": [
+        {"nome": "Fundação Exemplo de Apoio", "tipo_apoio": "Bolsa"}
+      ]
+    }
+  ],
+  "projetos_extensao": [
+    {
+      "nome": "Projeto Extensão Exemplar",
+      "ano_inicio": "2012",
+      "ano_conclusao": "2014",
+      "descricao": null,
+      "tipo": "Projeto de extensão",
+      "integrantes": [
+        {"nome": "Pessoa Exemplo Um", "papel": "Integrante"}
+      ]
+    }
+  ],
+  "projetos_desenvolvimento": [
+    {
+      "nome": "Projeto Desenvolvimento Exemplar",
+      "ano_inicio": "2018",
+      "ano_conclusao": "2019",
+      "descricao": ["Descrição: Desenvolvimento de exemplo."],
+      "tipo": "Projeto de desenvolvimento",
+      "integrantes": [
+        {"nome": "Pessoa Exemplo Um", "papel": "Coordenador"}
+      ]
+    }
+  ],
+  "producao_bibliografica": {
+    "artigos_periodicos": [
+      {
+        "titulo": "Artigo exemplar sobre sistemas & redes",
+        "ano": "2019",
+        "revista": "Revista Exemplar de Computação",
+        "volume": "12",
+        "numero": "3",
+        "paginas": "10-20",
+        "issn": "12345678",
+        "doi": "http://dx.doi.org/10.1234/exemplo.1",
+        "autores": "Um, P. E. ; Dois, C.",
+        "qualis": ""
+      },
+      {
+        "titulo": "Segundo artigo exemplar",
+        "ano": "2020",
+        "revista": "Revista Exemplar de Dados",
+        "volume": "",
+        "numero": "",
+        "paginas": "",
+        "issn": "",
+        "doi": "",
+        "autores": "Um, P. E.",
+        "qualis": ""
+      }
+    ],
+    "trabalhos_completos_congressos": [
+      {
+        "titulo": "Trabalho completo exemplar",
+        "ano": "2018",
+        "evento": "Congresso Exemplar",
+        "cidade": "Cidade Exemplo",
+        "paginas": "100-110",
+        "isbn": "9780000000001",
+        "autores": "UM, P. E."
+      }
+    ],
+    "livros_publicados": [
+      {
+        "titulo": "Livro Exemplar",
+        "ano": "2017",
+        "autores": "UM, P. E.",
+        "editora": "Editora Exemplo",
+        "cidade": "Cidade Exemplo",
+        "isbn": "9780000000002",
+        "paginas": "200"
+      }
+    ],
+    "capitulos_livros": [
+      {
+        "titulo": "Capítulo exemplar",
+        "ano": "2016",
+        "autores": "UM, P. E.",
+        "titulo_livro": "Livro Coletivo Exemplar",
+        "editora": "Editora Exemplo",
+        "cidade": "Cidade Exemplo",
+        "isbn": "9780000000003",
+        "paginas": "5-15"
+      }
+    ]
+  },
+  "producao_tecnica": {
+    "softwares_sem_patente": [
+      {
+        "titulo": "Software Exemplar Livre",
+        "ano": "2016",
+        "autores": "UM, P. E.",
+        "instituicao": "Instituição Exemplo",
+        "finalidade": "Finalidade exemplar"
+      }
+    ],
+    "softwares_com_patente": [],
+    "produtos_tecnologicos": [],
+    "processos_tecnicas": [],
+    "trabalhos_tecnicos": [
+      {
+        "titulo": "Relatório técnico exemplar",
+        "ano": "2014",
+        "autores": "UM, P. E.",
+        "tipo": "RELATORIO_TECNICO"
+      }
+    ],
+    "outras_producoes_tecnicas": [
+      {
+        "titulo": "Projeto pedagógico exemplar",
+        "ano": "2012",
+        "autores": "UM, P. E.",
+        "tipo": "Projeto Pedagógico"
+      }
+    ],
+    "entrevistas": []
+  },
+  "patentes_registros": {
+    "programas_computador": [
+      {
+        "titulo": "Software Exemplar Registrado",
+        "ano": "2015",
+        "autores": "UM, P. E.",
+        "numero_registro": "BR 51 2015 000001-1",
+        "instituicao": "Instituto Exemplo de Registro"
+      }
+    ],
+    "patentes": [],
+    "desenhos_industriais": []
+  },
+  "orientacoes": {
+    "concluidas": {
+      "pos_doutorado": [
+        {
+          "titulo": "Supervisão exemplar",
+          "ano_inicio": "2021",
+          "ano_conclusao": "2021",
+          "orientando": "Orientado Exemplo Um",
+          "tipo_trabalho": "",
+          "instituicao": "Universidade Exemplo",
+          "curso": ""
+        }
+      ],
+      "doutorado": [
+        {
+          "titulo": "Tese exemplar",
+          "ano_inicio": "2020",
+          "ano_conclusao": "2020",
+          "orientando": "Orientado Exemplo Dois",
+          "tipo_trabalho": "Tese",
+          "instituicao": "Instituto Federal de Educação",
+          "curso": "Ciência Exemplar"
+        }
+      ],
+      "mestrado": [
+        {
+          "titulo": "Dissertação exemplar. Subtítulo exemplar",
+          "ano_inicio": "2019",
+          "ano_conclusao": "2019",
+          "orientando": "Orientado Exemplo Três",
+          "tipo_trabalho": "Dissertação",
+          "instituicao": "Universidade Exemplo",
+          "curso": "Ciência Exemplar"
+        }
+      ],
+      "especializacao": [
+        {
+          "titulo": "Monografia orientada exemplar",
+          "ano_inicio": "2018",
+          "ano_conclusao": "2018",
+          "orientando": "Orientado Exemplo Quatro",
+          "tipo_trabalho": "Monografia",
+          "instituicao": "Instituto Exemplo de Ensino",
+          "curso": "Gestão Exemplar"
+        }
+      ],
+      "tcc": [
+        {
+          "titulo": "Trabalho de conclusão exemplar",
+          "ano_inicio": "2017",
+          "ano_conclusao": "2017",
+          "orientando": "Orientado Exemplo Cinco",
+          "tipo_trabalho": "Trabalho de Conclusão de Curso",
+          "instituicao": "Universidade Exemplo",
+          "curso": "Engenharia Exemplar"
+        }
+      ],
+      "iniciacao_cientifica": [
+        {
+          "titulo": "Iniciação científica exemplar",
+          "ano_inicio": "2016",
+          "ano_conclusao": "2016",
+          "orientando": "Orientado Exemplo Seis",
+          "tipo_trabalho": "Trabalho de Conclusão de Curso",
+          "instituicao": "Universidade Exemplo",
+          "curso": "Engenharia Exemplar"
+        }
+      ],
+      "outros": [
+        {
+          "titulo": "Orientação de outra natureza exemplar",
+          "ano_inicio": "2015",
+          "ano_conclusao": "2015",
+          "orientando": "Orientado Exemplo Sete",
+          "tipo_trabalho": "Trabalho",
+          "instituicao": "Universidade Exemplo",
+          "curso": ""
+        }
+      ]
+    },
+    "em_andamento": {
+      "pos_doutorado": [
+        {
+          "titulo": "Supervisão em andamento exemplar",
+          "ano_inicio": "2025",
+          "orientando": "Orientando Exemplo Um",
+          "tipo_trabalho": "",
+          "instituicao": "Universidade Exemplo",
+          "curso": ""
+        }
+      ],
+      "doutorado": [
+        {
+          "titulo": "Tese em andamento exemplar",
+          "ano_inicio": "2024",
+          "orientando": "Orientando Exemplo Dois",
+          "tipo_trabalho": "Tese",
+          "instituicao": "Universidade Exemplo",
+          "curso": "Informática Exemplar"
+        }
+      ],
+      "mestrado": [
+        {
+          "titulo": "Dissertação em andamento exemplar",
+          "ano_inicio": "2025",
+          "orientando": "Orientando Exemplo Três",
+          "tipo_trabalho": "Dissertação",
+          "instituicao": "Universidade Exemplo",
+          "curso": "Ciência Exemplar"
+        }
+      ],
+      "especializacao": [
+        {
+          "titulo": "Monografia em andamento exemplar",
+          "ano_inicio": "2025",
+          "orientando": "Orientando Exemplo Quatro",
+          "tipo_trabalho": "Monografia",
+          "instituicao": "Instituto Exemplo de Ensino",
+          "curso": "Gestão Exemplar"
+        }
+      ],
+      "tcc": [
+        {
+          "titulo": "Trabalho de graduação em andamento exemplar",
+          "ano_inicio": "2025",
+          "orientando": "Orientando Exemplo Cinco",
+          "tipo_trabalho": "Trabalho de Conclusão de Curso",
+          "instituicao": "Universidade Exemplo",
+          "curso": "Engenharia Exemplar"
+        }
+      ],
+      "iniciacao_cientifica": [
+        {
+          "titulo": "Iniciação em andamento exemplar",
+          "ano_inicio": "2025",
+          "orientando": "Orientando Exemplo Seis",
+          "tipo_trabalho": "Iniciação Científica",
+          "instituicao": "Universidade Exemplo",
+          "curso": "Engenharia Exemplar"
+        }
+      ],
+      "outros": [
+        {
+          "titulo": "Outra orientação em andamento exemplar",
+          "ano_inicio": "2025",
+          "orientando": "Orientando Exemplo Sete",
+          "tipo_trabalho": "",
+          "instituicao": "Orientação de outra natureza. Instituto Federal de Educação",
+          "curso": ""
+        }
+      ]
+    }
+  },
+  "premios_titulos": [
+    {"descricao": "Prêmio Exemplar de Pesquisa, Entidade Exemplo.", "ano": "2012"},
+    {"descricao": "Título Honorífico Exemplar.", "ano": "2014"}
+  ],
+  "idiomas": [
+    {
+      "nome": "Inglês",
+      "compreende": "Bem",
+      "fala": "Razoavelmente",
+      "le": "Bem",
+      "escreve": "Pouco"
+    },
+    {
+      "nome": "Espanhol",
+      "compreende": "Razoavelmente",
+      "fala": "Razoavelmente",
+      "le": "Razoavelmente",
+      "escreve": "Razoavelmente"
+    }
+  ],
+  "areas_de_atuacao": [
+    {
+      "grande_area": "Ciências Exatas e da Terra",
+      "area": "Ciência da Computação Exemplar",
+      "subarea": "Sistemas Exemplares",
+      "especialidade": "Redes Exemplares"
+    }
+  ],
+  "bancas": {
+    "mestrado": [
+      {
+        "titulo": "Banca de mestrado exemplar",
+        "ano": "2019",
+        "participantes": "Membro Exemplo Um; Membro Exemplo Dois",
+        "nome_candidato": "Candidato Exemplo Um",
+        "aluno": "Candidato Exemplo Um"
+      }
+    ],
+    "doutorado": [
+      {
+        "titulo": "Banca de doutorado exemplar",
+        "ano": "2020",
+        "participantes": "Membro Exemplo Três",
+        "nome_candidato": "Candidato Exemplo Dois",
+        "aluno": "Candidato Exemplo Dois"
+      }
+    ],
+    "qualificacao_doutorado": [
+      {
+        "titulo": "Qualificação de doutorado exemplar",
+        "ano": "2021",
+        "participantes": "Membro Exemplo Quatro",
+        "nome_candidato": "Candidato Exemplo Três",
+        "aluno": "Candidato Exemplo Três"
+      }
+    ],
+    "qualificacao_mestrado": [
+      {
+        "titulo": "Qualificação de mestrado exemplar",
+        "ano": "2022",
+        "participantes": "Membro Exemplo Cinco",
+        "nome_candidato": "Candidato Exemplo Quatro",
+        "aluno": "Candidato Exemplo Quatro"
+      }
+    ],
+    "graduacao": [
+      {
+        "titulo": "Banca de graduação exemplar",
+        "ano": "2018",
+        "participantes": "Membro Exemplo Seis",
+        "nome_candidato": "Candidato Exemplo Cinco",
+        "aluno": "Candidato Exemplo Cinco"
+      }
+    ],
+    "outras": [
+      {
+        "titulo": "Banca de especialização exemplar",
+        "ano": "2017",
+        "participantes": "Membro Exemplo Sete",
+        "nome_candidato": "Candidato Exemplo Seis",
+        "aluno": "Candidato Exemplo Seis"
+      }
+    ]
+  },
+  "estatisticas": {
+    "total_artigos_periodicos": 2,
+    "total_livros": 1,
+    "total_capitulos": 1,
+    "total_trabalhos_congressos": 1,
+    "total_projetos_pesquisa": 1,
+    "total_projetos_extensao": 1,
+    "total_projetos_desenvolvimento": 1,
+    "total_orientacoes_concluidas": 4,
+    "total_orientacoes_andamento": 4
+  }
+}

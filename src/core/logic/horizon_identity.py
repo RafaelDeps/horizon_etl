@@ -36,7 +36,16 @@ from src.core.logic.initiative_identity import normalize_text
 # 7 (branch 041): advisors of academic degrees, students split on "/", project
 # members, Lattes titles and article years are read by new rules, so a
 # database written before is rebuilt once.
-HORIZON_RULE_VERSION = 7
+# 8 (branch 042): honorific ordinals, "no advisor" texts and role labels are
+# no longer stored as people, so a database written before is rebuilt once.
+# 9 (branch 043): Lattes CVs come from the new CNPq API instead of the
+# scriptLattes page scraping, so every content hash changes and some values
+# are corrected (spec 043 research R8); a database written before is rebuilt
+# once.
+# 10 (branch 044): technical and patent productions are matched by the
+# normalized title, year and type, so copies typed with other capitals,
+# accents or punctuation are merged by one rebuild.
+HORIZON_RULE_VERSION = 10
 
 # Similarity (rapidfuzz token_sort_ratio, 0-100) at which two names or titles
 # are the same thing: PersonMatcher's fuzzy threshold, and the "key corrected"
