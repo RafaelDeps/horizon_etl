@@ -97,6 +97,12 @@ _PHASES = [
     # is compared with the final persons, and before the ids and the export.
     # Without the list (GitHub Actions) it does nothing; never critical.
     ("linkedin_links", ["linkedin_links"], 300, False, "app"),
+    # apply_curation (spec 046) applies the merges of the research_hub
+    # curation file: after the automatic merges, so the kept record is final,
+    # and before assign_horizon_ids, which keeps the curator's id and
+    # publishes the merged ids as aliases. The field corrections are applied
+    # by export_canonical. Never critical: a bad file only skips the merges.
+    ("apply_curation", ["apply_curation"], 600, False, "app"),
     # assign_horizon_ids (spec 020) runs on the final, consolidated state, so
     # every exported entity gets its permanent id; it must precede
     # export_canonical, which publishes the ids. Non-critical: without it the
@@ -318,6 +324,22 @@ def _portal_stop_lines(stops: dict, portuguese: bool = False) -> list:
     return lines
 
 
+def _curation_notice_line(output_dir: str) -> Optional[str]:
+    """Spec 046: the GitHub notice with the count per outcome of the curation
+    report of this run, or None when there is no readable report."""
+    path = os.path.join(output_dir, "curation_report.json")
+    try:
+        with open(path, encoding="utf-8") as handle:
+            counts = json.load(handle)["counts"]
+        return (
+            "::notice::Curadoria: {applied} aplicadas, {already_matched} já iguais, "
+            "{conflict} conflitos, {invalid} inválidas, {missing_record} sem registro, "
+            "{superseded} substituídas.".format(**counts)
+        )
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+
+
 def _access_check_retry_lines(retries: dict, portuguese: bool = False) -> list:
     """One line per source whose access check pages got a second try in
     this weekly (spec 025)."""
@@ -477,6 +499,9 @@ def run_weekly(
     retries = read_access_check_retries()
     for line in _access_check_retry_lines(retries):
         logger.info("  {}", line)
+    curation_line = _curation_notice_line(output_dir)
+    if curation_line:
+        print(curation_line, flush=True)
     _write_phase_summary(results, PHASE_SUMMARY_PATH)
 
     try:

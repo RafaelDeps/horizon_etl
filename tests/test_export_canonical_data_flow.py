@@ -79,6 +79,9 @@ def test_export_canonical_data_flow_calls_tracking_exports_individually(tmp_path
         fellowships_task = stack.enter_context(
             patch("src.flows.exports.canonical_data.export_fellowships_task")
         )
+        curation_overlay_task = stack.enter_context(
+            patch("src.flows.exports.canonical_data.apply_curation_overlay_task")
+        )
         advisorship_analytics_task = stack.enter_context(
             patch("src.flows.exports.canonical_data.export_advisorship_analytics_task")
         )
@@ -133,6 +136,8 @@ def test_export_canonical_data_flow_calls_tracking_exports_individually(tmp_path
     attribute_assertions_task.assert_called_once_with(output_dir)
     entity_change_logs_task.assert_called_once_with(output_dir)
     fellowships_task.assert_called_once_with(output_dir)
+    # Spec 046: the curation overlay runs once, before the advisorship mart.
+    curation_overlay_task.assert_called_once_with(output_dir)
     advisorship_analytics_task.assert_called_once_with(output_dir)
     people_relationship_graph_flow.assert_called_once_with(output_dir=output_dir)
     horizon_ids_task.assert_called_once_with(output_dir)
@@ -178,10 +183,22 @@ def test_horizon_ids_file_is_written_stable_and_zipped(tmp_path, monkeypatch):
     aliases = json.loads((out / "horizon_id_aliases_canonical.json").read_text())
     assert aliases["aliases"] == [] and aliases["rule_version"] == HORIZON_RULE_VERSION
 
+    # Spec 046: the curation report goes into the archive with the ids.
+    from src.flows.exports.curation_overlay import write_curation_report
+
+    write_curation_report(
+        str(out),
+        str(tmp_path / "no_curation.json"),
+        str(tmp_path / "no_merges.json"),
+        str(tmp_path / "no_fields.json"),
+    )
     zip_exports_task.fn(str(out))
     with zipfile.ZipFile(out / "exports_canonical.zip") as zf:
         assert "horizon_ids_canonical.json" in zf.namelist()
         assert "horizon_id_aliases_canonical.json" in zf.namelist()
+        assert "curation_report.json" in zf.namelist()
+        report = json.loads(zf.read("curation_report.json"))
+        assert report["file"]["status"] == "missing"
 
 
 def test_horizon_ids_export_without_ids_writes_nothing(tmp_path, monkeypatch):

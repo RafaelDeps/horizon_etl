@@ -338,6 +338,12 @@ def main():
             logger.info("Executing Flow: Sync LinkedIn Links")
             linkedin_links_flow()
 
+        if flow_to_run == "apply_curation":
+            from src.flows.maintenance.apply_curation import apply_curation_flow
+
+            logger.info("Executing Flow: Apply Curation (research_hub merges)")
+            apply_curation_flow()
+
         if flow_to_run == "recalculate_parent_projects":
             from src.flows.maintenance.parent_projects import (
                 recalculate_parent_projects_flow,
