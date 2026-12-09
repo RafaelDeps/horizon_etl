@@ -783,3 +783,12 @@ these differences remain, none of them in a field the merge decides:
   each correction as an operation keyed by `horizon_id`, send the curation file
   by Pull Request and read `curation_report.json`; tracked in issues
   ifesserra-lab/research_hub#4 to #8 (created 2026-12-09). Status: Open.
+- **TD-069 — A curated merge is redone every run**: the ingestion does not
+  know about a curation merge, so it re-creates the merged record from the
+  sources on the next weekly (fork run 48383458346 re-created the organization
+  "Universidade Federal do Espí­rito Santo, UFES, Brasil" and the person
+  "Pedro V. M. Dixini"), and `apply_curation` merges it again. The exports stay
+  right (one record, stable aliases), but the database is rewritten every run
+  and the report says `applied` instead of `already_matched`, against SC-003.
+  Fix: resolve a record whose key matches a curation-merged id to the kept
+  record during ingestion. Status: Open.
