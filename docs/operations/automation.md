@@ -141,6 +141,12 @@ numerico, que muda quando o banco e recriado) e segue os aliases. Dois tipos:
   `apply_curation` (depois de `linkedin_links`, antes de `assign_horizon_ids`)
   move todos os vinculos para o registro escolhido pelo curador, que mantem o
   seu `horizon_id`; os ids dos outros viram alias com motivo `merge`.
+  Desde a spec 047, a fusao vale ja na ingestao: as fases de ingestao (SigPesq,
+  CNPq, Lattes e enriquecimento) consultam o "desvio de curadoria" antes de
+  criar uma pessoa, organizacao ou grupo, e um nome ja fundido cai direto no
+  registro mantido, sem ser recriado. Por isso, da segunda rodada em diante a
+  fusao sai como `already_matched` e nada e escrito. Cada fase mostra no log
+  `curation redirect [fase]: person entries=N used=M; ...` (so contagens).
 
 Resultado de cada operacao em toda rodada, no arquivo `curation_report.json`
 dentro do `exports_canonical.zip`: `applied`, `already_matched` (a fonte ja
@@ -157,8 +163,10 @@ Regras importantes:
 - Uma operacao com CPF ou telefone (em qualquer valor ou no motivo) e recusada,
   e o valor nunca aparece em log nem relatorio. O arquivo e publico.
 - Tirar um `set_field` do arquivo faz o campo voltar ao valor da fonte na
-  rodada seguinte. Tirar um `merge` **nao** desfaz a fusao: os ids publicados
-  continuam alias do registro mantido.
+  rodada seguinte. Tirar um `merge` do arquivo desfaz a fusao (spec 047): se
+  alguma fonte ainda traz o registro, ele volta a existir com o `horizon_id`
+  antigo, que deixa de ser alias; se nenhuma fonte o traz, o id antigo continua
+  alias do registro mantido.
 - O `id` numerico do export continua mudando quando o banco e recriado; use o
   `horizon_id`.
 

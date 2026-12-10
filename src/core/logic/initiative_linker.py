@@ -5,6 +5,8 @@ from loguru import logger
 from research_domain import ResearchGroupController
 from sqlalchemy import text
 
+from src.core.logic.curation_redirect import active_redirect, research_group_candidates
+
 
 class InitiativeLinker:
     """
@@ -166,6 +168,22 @@ class InitiativeLinker:
                 if g_name and normalize(g_name) == target_norm:
                     target_group = group
                     break
+
+            if not target_group:
+                # Spec 047: a group a curation merge joined into another one
+                # resolves to the kept group.
+                row = active_redirect().lookup(
+                    "research_group", research_group_candidates(rg_name)
+                )
+                if row is not None:
+                    try:
+                        target_group = self.rg_controller.get_by_id(row)
+                    except Exception as exc:
+                        logger.warning(
+                            "Curated group {} could not be loaded ({})",
+                            row,
+                            type(exc).__name__,
+                        )
 
             if not target_group:
                 logger.info(

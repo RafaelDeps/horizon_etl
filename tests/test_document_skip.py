@@ -358,3 +358,16 @@ def test_download_dates_follow_the_content_read():
     with skip.document("1", downloaded_at="2026-11-05T02:00:00Z"):
         raise DocumentFailed("download", "x")
     assert [e for e in store.log if e[0] == "downloaded"] == []
+
+
+def test_a_reference_redirected_to_the_kept_person_holds():
+    """Spec 047 (task T012): once the curated redirect resolved a merged name
+    to the kept person, the document records the kept person's key, which
+    exists, so the unchanged document is skipped on the next run."""
+    from src.core.logic.horizon_identity import person_reference_key
+    from src.core.ports.document_state_store import Delta, Reference
+
+    kept = person_reference_key("Karin Satie Komati")
+    refs = [Reference("person_name", "KARIN SATIE KOMATTI", kept)]
+    merged_gone = ({kept}, set())  # "Komatti" was merged away; "Komati" exists
+    assert _skip_with(refs, merged_gone, Delta())["skipped"] == 1
