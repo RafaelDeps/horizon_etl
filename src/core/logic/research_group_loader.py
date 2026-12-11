@@ -11,6 +11,7 @@ from research_domain import (
     UniversityController,
 )
 
+from src.core.logic.curation_redirect import active_redirect, research_group_candidates
 from src.core.logic.document_skip import file_download_date, mark_partial
 from src.core.logic.initiative_identity import normalize_text
 from src.core.logic.pii_anonymizer import anonymize_person_data
@@ -60,6 +61,8 @@ class ResearchGroupLoader:
         # document, skipped when unchanged and written in one transaction.
         self.document_skip = None
         self._existing_groups_map = {}
+        # Spec 047: names resolved to a kept group by the curated redirect.
+        self._curated_keys = set()
 
     def ensure_organization(self):
         """Ensures organization exists using strategy."""
@@ -90,7 +93,25 @@ class ResearchGroupLoader:
         self._researcher_cache.clear()
         self._load_existing_groups()
 
+    def _curated_group(self, name, site_url):
+        """The kept group of a curation merge that joined this group, or None
+        (spec 047, contracts/curation-redirect.md section 3)."""
+        url = site_url if isinstance(site_url, str) and site_url.strip() else None
+        row = active_redirect().lookup(
+            "research_group", research_group_candidates(name, url)
+        )
+        if row is None:
+            return None
+        try:
+            return self.rg_ctrl.get_by_id(row)
+        except Exception as exc:
+            logger.warning(
+                "Curated group {} could not be loaded ({})", row, type(exc).__name__
+            )
+            return None
+
     def _load_existing_groups(self) -> None:
+        self._curated_keys = set()
         self._existing_groups_map.clear()
         try:
             for g in self.rg_ctrl.get_all():
@@ -231,12 +252,22 @@ class ResearchGroupLoader:
                     leaders_data = self.mapping_strategy.parse_leaders(leaders_raw)
 
                     group = None
+                    if name_key not in existing_groups_map:
+                        # Spec 047: a group a curation merge joined into
+                        # another one resolves to the kept group.
+                        curated = self._curated_group(name, site_url)
+                        if curated is not None:
+                            existing_groups_map[name_key] = curated
+                            self._curated_keys.add(name_key)
+                    curated_row = name_key in self._curated_keys
                     group_already_existed = name_key in existing_groups_map
                     if group_already_existed:
                         group = existing_groups_map[name_key]
                         if (
                             pd.notna(site_url)
                             and getattr(group, "cnpq_url", None) != site_url
+                            # The kept group's own URL wins (FR-003a).
+                            and not (curated_row and getattr(group, "cnpq_url", None))
                         ):
                             group.cnpq_url = site_url
                             try:

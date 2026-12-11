@@ -7,6 +7,7 @@ from src.adapters.database.field_claim_store import (
 )
 from src.core.logic.field_merge import FieldMergeApplier, FieldMergeStats
 from src.core.logic.project_enrichment import ProjectEnrichmentLoader
+from src.flows.curation_redirect import with_curation_redirect
 from src.notifications.telegram import telegram_flow_state_handlers
 from src.tracking.recorder import tracking_recorder
 
@@ -16,6 +17,7 @@ DEFAULT_PJ_DIR = "data/exports/project_sigpesq_files_json"
 
 
 @flow(name="Enrich SigPesq Projects", **telegram_flow_state_handlers())
+@with_curation_redirect("enrich_projects")
 def enrich_projects_flow(
     pj_dir: str = DEFAULT_PJ_DIR,
     overwrite: bool = False,

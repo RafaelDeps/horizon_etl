@@ -7,6 +7,7 @@ from dotenv import load_dotenv
 from prefect import flow, get_run_logger
 
 from src.adapters.sources.sigpesq.adapter import SigPesqAdapter
+from src.flows.curation_redirect import with_curation_redirect
 from src.flows.sigpesq.advisorships import (
     ingest_advisorships_flow,
     persist_advisorships,
@@ -36,6 +37,7 @@ def download_all_sigpesq_reports() -> None:
 
 
 @flow(name="Ingest SigPesq Full", **telegram_flow_state_handlers())
+@with_curation_redirect("sigpesq")
 def ingest_sigpesq_flow() -> None:
     """
     Main Prefect Flow for ingesting ALL SigPesq data.

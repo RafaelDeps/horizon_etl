@@ -52,6 +52,7 @@ from src.core.logic.researcher_resolution import (
 )
 from src.core.logic.strategies.lattes_projects import LattesProjectMappingStrategy
 from src.core.ports.document_state_store import DocumentFailed
+from src.flows.curation_redirect import with_curation_redirect
 from src.flows.document_phase import document_phase
 from src.flows.lattes.cv_document import (
     finish_lattes_listing,
@@ -1068,6 +1069,7 @@ def ingest_technical_productions_task(productions, target_researcher, session):
 
 
 @flow(name="Ingest Lattes Projects Flow", **telegram_flow_state_handlers())
+@with_curation_redirect("lattes_projects")
 def ingest_lattes_projects_flow():
     base_dir = "data/lattes_json"
     if not os.path.isabs(base_dir):

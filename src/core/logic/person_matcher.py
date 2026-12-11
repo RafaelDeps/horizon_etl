@@ -6,6 +6,7 @@ from rapidfuzz import fuzz as rapid_fuzz
 from rapidfuzz import process as rapid_process
 from thefuzz import utils as fuzz_utils
 
+from src.core.logic.curation_redirect import active_redirect, person_candidates
 from src.core.logic.horizon_identity import (
     FUZZY_MATCH_THRESHOLD,
     hash12,
@@ -264,6 +265,23 @@ class PersonMatcher:
             carry("person", person.id)
         return person
 
+    def _curated_person(self, name: Optional[str]) -> Optional[Person]:
+        """The kept person of a curation merge that joined ``name``, or None
+        (contracts/curation-redirect.md section 3). The redirect hit is cached
+        under the name, so later calls take the exact-name step."""
+        if not name or not name.strip() or name.strip() in self._persons_cache:
+            return None
+        row = active_redirect().lookup("person", person_candidates(name))
+        if row is None:
+            return None
+        try:
+            return self.person_controller.get_by_id(row)
+        except Exception as exc:
+            logger.warning(
+                "Curated person {} could not be loaded ({})", row, type(exc).__name__
+            )
+            return None
+
     def _match_or_create(
         self, name: str, email: Optional[str] = None, strict_match: bool = False
     ) -> Optional[Person]:
@@ -285,6 +303,15 @@ class PersonMatcher:
             # User requirement says Student and Supervisor are people and we should use name OR email.
             if not email:
                 return None
+
+        # 0. Spec 047: a name a curation merge joined into another person
+        # resolves to the kept person, before any other rule.
+        curated = self._curated_person(name)
+        if curated is not None:
+            self._cache_name(name.strip(), curated)
+            self._register_email(email, curated)
+            self._stats["curation"] = self._stats.get("curation", 0) + 1
+            return curated
 
         # 1. Match by Email first (highest priority)
         if email:

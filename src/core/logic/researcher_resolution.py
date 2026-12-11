@@ -5,6 +5,7 @@ from loguru import logger
 from sqlalchemy import text
 
 from src.adapters.sources.lattes_parser import LattesParser
+from src.core.logic.curation_redirect import active_redirect, person_candidates
 from src.core.logic.horizon_identity import person_reference_key
 from src.core.logic.person_identity import normalize_participant_name
 from src.core.logic.researcher_creation import create_researcher_with_resume_fallback
@@ -281,6 +282,33 @@ def _record_reference(lookup_key: str, researcher: Any) -> None:
         carry("researcher", researcher.id)
 
 
+def _curated_researcher(
+    researcher_ctrl: Any,
+    all_researchers: list[Any],
+    name: Optional[str],
+    identification_id: Optional[str],
+) -> Optional[Any]:
+    """Spec 047: the kept researcher of a curation merge that joined this name
+    or Lattes id, or None (contracts/curation-redirect.md section 3)."""
+    row = active_redirect().lookup("person", person_candidates(name, identification_id))
+    if row is None and not name and identification_id:
+        row = active_redirect().lookup(
+            "person", [f"person:lattes:{str(identification_id).strip()}"]
+        )
+    if row is None:
+        return None
+    for researcher in all_researchers or []:
+        if getattr(researcher, "id", None) == row:
+            return researcher
+    try:
+        return researcher_ctrl.get_by_id(row)
+    except Exception as exc:
+        logger.warning(
+            "Curated researcher {} could not be loaded ({})", row, type(exc).__name__
+        )
+        return None
+
+
 def resolve_or_create_researcher(
     researcher_ctrl: Any,
     all_researchers: list[Any],
@@ -289,6 +317,13 @@ def resolve_or_create_researcher(
     identification_id: Optional[str] = None,
     emails: Optional[list[str]] = None,
 ) -> Optional[Any]:
+    curated = _curated_researcher(
+        researcher_ctrl, all_researchers, name, identification_id
+    )
+    if curated is not None:
+        _record_reference(normalize_participant_name(name or ""), curated)
+        return curated
+
     researcher = resolve_researcher_by_name(
         all_researchers,
         name=name,
