@@ -791,4 +791,11 @@ these differences remain, none of them in a field the merge decides:
   right (one record, stable aliases), but the database is rewritten every run
   and the report says `applied` instead of `already_matched`, against SC-003.
   Fix: resolve a record whose key matches a curation-merged id to the kept
-  record during ingestion. Status: Open.
+  record during ingestion. Cause (spec 047 research R1): the merge deletes the
+  merged record, so every source document that named it fails
+  `references_hold` and is processed again, and the matcher, finding no record
+  with that name, creates it again (spec 046 research R2 assumed the unchanged
+  documents would be skipped). Fixed by the curated redirect: every ingestion
+  call site that can create a person, an organization or a research group
+  first resolves a curation-merged identity to the kept record. Status: Done
+  (spec 047).

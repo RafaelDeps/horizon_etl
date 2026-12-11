@@ -734,3 +734,27 @@ def test_unpinned_merge_still_prefers_the_lattes_id(db_a):
     _merge(db_a, "Karin S. Komati", "Karin Satie Komati")
     _assign(db_a)
     assert "person:lattes:9860697624155451" in _current(db_a)
+
+
+def test_a_removed_curation_merge_gives_the_old_id_back(db_a):
+    """Spec 047 (task T022, FR-008): once the merge leaves the curation file,
+    the redirect stops and the source creates the record again; its old id is
+    current again (no longer an alias), the kept record keeps its id and the
+    curation's pinned merge log row does not pull the id back."""
+    _sql(db_a, "INSERT INTO persons (id, name) VALUES (9001, 'Karin S. Komati')")
+    _assign(db_a)
+    merged = f"person:h:{hash12('Karin S. Komati')}"
+    kept = "person:lattes:9860697624155451"
+    _merge_pinned(db_a, "Karin Satie Komati", "Karin S. Komati", kept)
+    _assign(db_a)
+    assert _aliases(db_a)[merged] == (kept, "merge")
+
+    # The operation is removed: the next ingestion creates the person again.
+    _sql(db_a, "INSERT INTO persons (id, name) VALUES (9002, 'Karin S. Komati')")
+    _assign(db_a)
+    assert _current(db_a).get(merged) == "person"
+    assert merged not in _aliases(db_a)
+    assert kept in _current(db_a)
+    # Later runs keep it separate.
+    _assign(db_a)
+    assert _current(db_a).get(merged) == "person" and kept in _current(db_a)

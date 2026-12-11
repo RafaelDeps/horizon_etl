@@ -28,6 +28,7 @@ from src.core.logic.researcher_resolution import load_researcher_index
 from src.core.logic.strategies.cnpq_sync import CnpqSyncLogic
 from src.core.ports.document_state_store import ACTIVE, DocumentFailed
 from src.flows.cnpq.concurrent_fetch import FetchOutcome, fetch_all, resolve_workers
+from src.flows.curation_redirect import with_curation_redirect
 from src.flows.document_phase import document_phase
 from src.flows.portal_stops import record_portal_stop
 from src.notifications.telegram import telegram_flow_state_handlers
@@ -318,6 +319,7 @@ def build_cnpq_sync_summary(
 
 
 @flow(name="Sync CNPq Research Groups", **telegram_flow_state_handlers())
+@with_curation_redirect("cnpq")
 def sync_cnpq_groups_flow(campus_name: Optional[str] = None):
     """
     Prefect flow to synchronize research groups with CNPq DGP mirror.
